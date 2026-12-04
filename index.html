@@ -3,170 +3,332 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TETRIS ARCADE</title>
+<title>TETRIS ARCADE DELUXE</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
   body {
-    background:#0a0a12;
-    color:#fff;
-    font-family:'Press Start 2P', monospace;
-    display:flex; justify-content:center; align-items:center;
-    min-height:100vh; padding:10px;
-    background-image:radial-gradient(circle at 20% 30%, #1a1a3e 0%, #0a0a12 60%);
+    background:#05050f; color:#fff; font-family:'Press Start 2P', monospace;
+    display:flex; justify-content:center; align-items:flex-start;
+    min-height:100vh; padding:12px;
+    background-image:
+      radial-gradient(circle at 15% 25%, #2a0a3e 0%, transparent 50%),
+      radial-gradient(circle at 85% 75%, #0a2a4e 0%, transparent 50%),
+      repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.25) 2px 4px);
   }
-  .arcade { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  .arcade { display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
   .panel {
     background:#12122a; border:4px solid #ff2ea6;
-    box-shadow:0 0 20px #ff2ea6aa, inset 0 0 30px #000;
-    padding:16px; border-radius:8px;
+    box-shadow:0 0 25px #ff2ea6aa, inset 0 0 40px #000;
+    padding:14px; border-radius:10px;
   }
-  h1 {
-    text-align:center; font-size:22px; margin-bottom:12px;
-    color:#ffe600; text-shadow:3px 3px 0 #ff2ea6, -1px -1px 0 #00e5ff;
-    letter-spacing:2px; animation:flicker 2s infinite;
-  }
-  @keyframes flicker { 0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.6} 94%{opacity:1} 97%{opacity:.7} }
-  canvas { display:block; background:#05050f; border:2px solid #333; image-rendering:pixelated; }
-  .side { width:230px; display:flex; flex-direction:column; gap:12px; }
-  .box { background:#0d0d20; border:2px solid #00e5ff; padding:10px; box-shadow:0 0 10px #00e5ff55; }
-  .box h2 { font-size:10px; color:#00e5ff; margin-bottom:8px; text-align:center; }
-  .stat { font-size:12px; color:#ffe600; margin:6px 0; text-align:center; }
-  #ranking { font-size:9px; line-height:1.9; }
-  #ranking .row { display:flex; justify-content:space-between; color:#fff; }
-  #ranking .row.top { color:#ffe600; }
-  .btn {
-    font-family:inherit; font-size:11px; padding:12px; width:100%;
+  h1 { text-align:center; font-size:18px; margin-bottom:10px;
+    color:#ffe600; text-shadow:3px 3px 0 #ff2ea6, -2px -2px 0 #00e5ff;
+    letter-spacing:2px; animation:flicker 3s infinite; }
+  @keyframes flicker { 0%,100%{opacity:1} 90%{opacity:1} 91%{opacity:.5} 92%{opacity:1} 95%{opacity:.7} 96%{opacity:1} }
+  canvas { display:block; background:#05050f; border:2px solid #444; image-rendering:pixelated;
+    box-shadow:0 0 15px #00e5ff44; }
+  .side { width:235px; display:flex; flex-direction:column; gap:10px; }
+  .box { background:linear-gradient(180deg,#141433,#0d0d20);
+    border:3px solid #00e5ff; padding:10px;
+    box-shadow:0 0 12px #00e5ff55, inset 0 0 15px #000; border-radius:6px; }
+  .box h2 { font-size:9px; color:#00e5ff; margin-bottom:7px; text-align:center; text-shadow:0 0 8px #00e5ff; }
+  .stat { font-size:12px; color:#ffe600; margin:5px 0; text-align:center; text-shadow:0 0 8px #ffe60088; }
+  #ranking { font-size:8px; line-height:2; }
+  #ranking .row { display:flex; justify-content:space-between; color:#9adfff; }
+  #ranking .row.top { color:#ffe600; text-shadow:0 0 6px #ffe600; }
+  #ranking .row.me { color:#00ff88; text-shadow:0 0 6px #00ff88; }
+  .btn { font-family:inherit; font-size:10px; padding:11px; width:100%;
     background:#ff2ea6; color:#fff; border:none; cursor:pointer;
-    box-shadow:0 4px 0 #a1005f; border-radius:4px;
-  }
-  .btn:active { transform:translateY(3px); box-shadow:0 1px 0 #a1005f; }
-  .btn.mute { background:#00b894; box-shadow:0 4px 0 #00665a; }
-  .overlay {
-    position:absolute; inset:0; background:rgba(5,5,15,.92);
+    box-shadow:0 5px 0 #a1005f; border-radius:4px; text-shadow:1px 1px 0 #000; margin-top:6px; }
+  .btn:active { transform:translateY(4px); box-shadow:0 1px 0 #a1005f; }
+  .btn.small { font-size:8px; padding:8px; }
+  .btn.mute { background:#00b894; box-shadow:0 5px 0 #00665a; }
+  .btn.blue { background:#536dfe; box-shadow:0 5px 0 #1a2acc; }
+  .btn.orange { background:#ff9100; box-shadow:0 5px 0 #9a5600; }
+  .overlay { position:absolute; inset:0; background:rgba(5,5,15,.94);
     display:flex; flex-direction:column; justify-content:center; align-items:center;
-    gap:16px; text-align:center; padding:20px; z-index:10;
-  }
+    gap:14px; text-align:center; padding:16px; z-index:10; border-radius:4px; }
   .overlay.hidden { display:none; }
-  .overlay h2 { color:#ffe600; font-size:16px; }
-  .overlay p { font-size:9px; line-height:1.8; color:#aaa; }
-  #nameEntry input {
-    font-family:inherit; font-size:20px; width:110px; text-align:center;
-    text-transform:uppercase; background:#000; color:#ffe600;
-    border:2px solid #ff2ea6; padding:8px; letter-spacing:6px;
-  }
+  .overlay h2 { color:#ffe600; font-size:14px; text-shadow:2px 2px 0 #ff2ea6; }
+  .overlay p { font-size:8px; line-height:1.9; color:#aaa; }
+  input[type=text] { font-family:inherit; font-size:14px; background:#000; color:#ffe600;
+    border:3px solid #ff2ea6; padding:9px; text-align:center; text-transform:uppercase;
+    box-shadow:0 0 12px #ff2ea688; width:100%; }
   #levelUp { position:absolute; top:40%; left:50%; transform:translate(-50%,-50%);
-    font-size:18px; color:#ff2ea6; text-shadow:0 0 10px #ff2ea6; display:none; z-index:5;
-    animation:pulse .5s infinite alternate; }
-  @keyframes pulse { from{transform:translate(-50%,-50%) scale(1)} to{transform:translate(-50%,-50%) scale(1.2)} }
+    font-size:17px; color:#ff2ea6; text-shadow:0 0 12px #ff2ea6; display:none; z-index:5;
+    animation:pulse .4s infinite alternate; }
+  @keyframes pulse { from{transform:translate(-50%,-50%) scale(1)} to{transform:translate(-50%,-50%) scale(1.25)} }
   .gamewrap { position:relative; }
-  .controls { font-size:8px; color:#666; text-align:center; margin-top:8px; line-height:1.8; }
+  .arrows { display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .arrow-row { display:flex; gap:5px; }
+  .key { width:40px; height:40px; background:linear-gradient(180deg,#2a2a55,#15152e);
+    border:2px solid #ffe600; border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-size:14px; color:#ffe600; box-shadow:0 4px 0 #7a6a00, 0 0 8px #ffe60044; user-select:none; cursor:pointer; }
+  .key.action { border-color:#00e5ff; color:#00e5ff; font-size:7px; width:auto; padding:0 8px; }
+  .key.lit { background:#ffe600; color:#000; transform:translateY(3px); box-shadow:0 1px 0 #7a6a00; }
+  .keylabel { font-size:6px; color:#777; text-align:center; margin-top:4px; line-height:1.8; }
+  /* Selector de canciones */
+  .songlist { max-height:130px; overflow-y:auto; font-size:8px; }
+  .song { padding:6px 4px; cursor:pointer; color:#9adfff; border-bottom:1px solid #1a1a3a; text-align:center; }
+  .song:hover { background:#1a1a3e; }
+  .song.active { color:#ffe600; text-shadow:0 0 6px #ffe600; }
+  /* Chat */
+  #chatBox { height:120px; overflow-y:auto; font-size:8px; line-height:1.8; color:#9adfff;
+    background:#000; border:2px solid #333; padding:6px; }
+  #chatBox .sys { color:#ff2ea6; }
+  #chatInput { font-size:9px; padding:7px; width:100%; margin-top:6px; letter-spacing:0; text-transform:none; }
+  /* Modal canción */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:50;
+    display:flex; justify-content:center; align-items:center; }
+  .modal.hidden { display:none; }
+  .modal .inner { background:#12122a; border:4px solid #ffe600; padding:20px; border-radius:8px;
+    width:90%; max-width:480px; display:flex; flex-direction:column; gap:10px; }
+  .modal label { font-size:8px; color:#00e5ff; }
+  .modal textarea { font-family:monospace; font-size:11px; background:#000; color:#00ff88;
+    border:2px solid #00e5ff; padding:8px; width:100%; height:80px; resize:vertical; }
+  .modal p.hint { font-size:7px; color:#666; line-height:1.7; }
+  .boards { display:flex; gap:14px; }
+  .pinfo { font-size:9px; color:#ffe600; text-align:center; margin-bottom:6px; }
+  .marquee { overflow:hidden; white-space:nowrap; }
+  .marquee span { display:inline-block; animation:scroll 12s linear infinite; font-size:8px; color:#ff2ea6; }
+  @keyframes scroll { from{transform:translateX(100%)} to{transform:translateX(-100%)} }
+  #netStatus { font-size:8px; color:#00ff88; text-align:center; min-height:12px; }
 </style>
 </head>
 <body>
 <div class="arcade">
+
+  <!-- IZQUIERDA: ranking + controles -->
+  <div class="side">
+    <div class="box">
+      <h2>🏆 RANKING</h2>
+      <div id="ranking"></div>
+    </div>
+    <div class="box">
+      <h2>🎮 CONTROLES</h2>
+      <div class="arrows">
+        <div class="arrow-row"><div class="key" id="k-up">▲</div></div>
+        <div class="arrow-row">
+          <div class="key" id="k-left">◀</div>
+          <div class="key" id="k-down">▼</div>
+          <div class="key" id="k-right">▶</div>
+        </div>
+        <div class="arrow-row"><div class="key action" id="k-space">ESPACIO = CAÍDA</div></div>
+      </div>
+      <p class="keylabel">▲ ROTAR · ◀ ▶ MOVER · ▼ BAJAR<br>ESPACIO CAÍDA DIRECTA<br>JUG.2: A D MOVER · W ROTAR · S BAJAR · X CAÍDA</p>
+    </div>
+    <div class="box">
+      <h2>♪ CANCIONES</h2>
+      <div class="songlist" id="songList"></div>
+      <button class="btn small orange" id="addSongBtn">＋ AÑADIR CANCIÓN</button>
+    </div>
+  </div>
+
+  <!-- CENTRO: tablero(s) -->
   <div class="panel">
     <h1>★ TETRIS ARCADE ★</h1>
-    <div class="gamewrap">
-      <canvas id="board" width="300" height="600"></canvas>
-      <div id="levelUp">¡NIVEL +1!</div>
-      <div class="overlay" id="startScreen">
-        <h2>TETRIS ARCADE</h2>
-        <p>← → MOVER &nbsp;|&nbsp; ↑ ROTAR<br>↓ BAJAR &nbsp;|&nbsp; ESPACIO: CAÍDA<br><br>LA VELOCIDAD AUMENTA<br>CADA 500 PUNTOS</p>
-        <button class="btn" id="startBtn">▶ INSERTAR MONEDA</button>
-      </div>
-      <div class="overlay hidden" id="gameOverScreen">
-        <h2>GAME OVER</h2>
-        <p>PUNTUACIÓN: <span id="finalScore" style="color:#ffe600">0</span></p>
-        <div id="nameEntry">
-          <p style="margin-bottom:10px">TU NOMBRE (3 LETRAS):</p>
-          <input id="initials" maxlength="3" value="AAA">
-          <br><br>
-          <button class="btn" id="saveScore">GUARDAR</button>
+    <div class="marquee"><span>◆ 1 JUGADOR · 2 JUGADORES LOCAL · ONLINE CON CHAT · FANTASMA DE CAÍDA · ¡NUEVO! ◆</span></div>
+    <div id="netStatus"></div>
+    <div class="boards" style="margin-top:8px">
+      <div class="gamewrap">
+        <div class="pinfo" id="p1info" style="display:none">JUGADOR 1</div>
+        <canvas id="board" width="300" height="600"></canvas>
+        <div id="levelUp">¡NIVEL +1!</div>
+        <div class="overlay" id="menuScreen">
+          <h2>TETRIS ARCADE</h2>
+          <p>ELIGE MODO DE JUEGO:</p>
+          <button class="btn" id="btn1p">▶ 1 JUGADOR</button>
+          <button class="btn blue" id="btn2p">👥 2 JUGADORES (LOCAL)</button>
+          <button class="btn orange" id="btnOnline">🌐 MULTIJUGADOR ONLINE</button>
         </div>
-        <div id="afterSave" style="display:none">
-          <button class="btn" id="restartBtn">↻ JUGAR OTRA VEZ</button>
+        <div class="overlay hidden" id="onlineScreen">
+          <h2>MODO ONLINE</h2>
+          <p style="color:#00ff88" id="netInfo">CONECTANDO...</p>
+          <button class="btn" id="btnHost">🏠 CREAR PARTIDA</button>
+          <input type="text" id="joinCode" maxlength="10" placeholder="CÓDIGO" style="margin-top:6px">
+          <button class="btn blue" id="btnJoin">🔗 UNIRSE</button>
+          <button class="btn small" id="btnBackOnline">← VOLVER</button>
+        </div>
+        <div class="overlay hidden" id="startScreen">
+          <h2 id="modeTitle">TETRIS ARCADE</h2>
+          <p>LA VELOCIDAD AUMENTA<br>CADA 500 PUNTOS<br>¡LA MÚSICA CAMBIA POR NIVEL!</p>
+          <button class="btn" id="startBtn">▶ INSERTAR MONEDA</button>
+        </div>
+        <div class="overlay hidden" id="gameOverScreen">
+          <h2>GAME OVER</h2>
+          <p>PUNTUACIÓN: <span id="finalScore" style="color:#ffe600">0</span></p>
+          <div id="nameEntry">
+            <p style="margin-bottom:8px">TUS 3 LETRAS:</p>
+            <input type="text" id="initials" maxlength="3" value="AAA">
+            <button class="btn" id="saveScore">GUARDAR</button>
+          </div>
+          <div id="afterSave" style="display:none">
+            <p id="rankMsg" style="color:#00ff88;font-size:9px;margin-bottom:8px"></p>
+            <button class="btn" id="restartBtn">↻ JUGAR OTRA VEZ</button>
+            <button class="btn small" id="menuBtn">☰ MENÚ PRINCIPAL</button>
+          </div>
+        </div>
+      </div>
+      <div class="gamewrap" id="p2wrap" style="display:none">
+        <div class="pinfo">JUGADOR 2</div>
+        <canvas id="board2" width="300" height="600"></canvas>
+        <div class="overlay hidden" id="p2over">
+          <h2 id="p2result">GAME OVER</h2>
+          <p id="p2scoreTxt"></p>
         </div>
       </div>
     </div>
-    <p class="controls">← → MOVER · ↑ ROTAR · ↓ BAJAR · ESPACIO CAÍDA</p>
   </div>
 
+  <!-- DERECHA: marcador + chat -->
   <div class="side">
     <div class="box">
       <h2>PUNTOS</h2>
       <div class="stat" id="score">0</div>
-      <h2 style="margin-top:10px">NIVEL</h2>
+      <h2 style="margin-top:8px">NIVEL</h2>
       <div class="stat" id="level">1</div>
-      <h2 style="margin-top:10px">LÍNEAS</h2>
+      <h2 style="margin-top:8px">LÍNEAS</h2>
       <div class="stat" id="lines">0</div>
     </div>
     <div class="box">
       <h2>SIGUIENTE</h2>
       <canvas id="next" width="100" height="100" style="margin:0 auto"></canvas>
     </div>
-    <div class="box">
-      <h2>🏆 RANKING</h2>
-      <div id="ranking"></div>
+    <div class="box" id="chatPanel" style="display:none">
+      <h2>💬 CHAT ONLINE</h2>
+      <div id="chatBox"></div>
+      <input type="text" id="chatInput" maxlength="80" placeholder="Escribe y pulsa ENTER...">
     </div>
-    <button class="btn mute" id="muteBtn">♪ MÚSICA: ON</button>
+  </div>
+</div>
+
+<!-- Modal añadir canción -->
+<div class="modal hidden" id="songModal">
+  <div class="inner">
+    <h2 style="color:#ffe600;font-size:12px;text-align:center">♪ AÑADIR CANCIÓN</h2>
+    <label>NOMBRE DE LA CANCIÓN:</label>
+    <input type="text" id="songNameIn" maxlength="16" placeholder="MI CANCION">
+    <label>VELOCIDAD (BPM 80-240):</label>
+    <input type="text" id="songBpmIn" value="150">
+    <label>NOTAS (frecuencia:duración, separadas por comas):</label>
+    <textarea id="songNotesIn" placeholder="659:4,523:4,392:4,329:4,392:4,523:4,659:8,523:8"></textarea>
+    <p class="hint">Ejemplo de frecuencias: Do5=523 · Re5=587 · Mi5=659 · Fa5=698 · Sol5=784 · La5=880 · Si5=988 · Do6=1047. Duración: 1=semicorchea, 4=negra, 8=blanca. Nota 0 = silencio.</p>
+    <button class="btn" id="saveSongBtn">💾 GUARDAR CANCIÓN</button>
+    <button class="btn small" id="cancelSongBtn">✕ CANCELAR</button>
   </div>
 </div>
 
 <script>
-// ============ AUDIO: música arcade sintetizada (Korobeiniki, dominio público) ============
-let audioCtx = null, musicOn = true, musicTimer = null;
-const melody = [
-  [659,4],[523,4],[392,4],[329,4],[392,4],[523,4],[659,8],[523,8],[659,4],[523,4],[392,4],[329,4],[392,4],[523,4],[659,8],[523,8],
-  [659,4],[784,4],[880,8],[698,4],[784,4],[659,8],[523,4],[587,4],[659,8],[523,4],[659,4],[523,8],[392,8]
+// ==================== AUDIO: canciones + selector manual ====================
+let audioCtx = null, musicOn = true, musicTimer = null, curSong = 0, noteIdx = 0, bassIdx = 0;
+
+const DEFAULT_SONGS = [
+  { name:'KOROBEINIKI', bpm:150, wave:'square',
+    melody:[[659,4,.07],[523,4,.07],[392,4,.07],[329,4,.07],[392,4,.07],[523,4,.07],[659,8,.09],[523,8,.07],
+            [659,4,.07],[784,4,.07],[880,8,.09],[698,4,.07],[784,4,.07],[659,8,.09],[523,4,.07],[587,4,.07],
+            [659,8,.09],[523,4,.07],[659,4,.07],[523,8,.07],[392,8,.06]],
+    bass:[131,131,165,165,196,196,165,165] },
+  { name:'ARCADE GROOVE', bpm:170, wave:'sawtooth',
+    melody:[[523,2,.06],[659,2,.06],[784,2,.06],[1047,4,.08],[784,2,.06],[659,2,.06],[523,4,.07],
+            [440,2,.06],[554,2,.06],[659,2,.06],[880,4,.08],[659,2,.06],[554,2,.06],[440,4,.07],
+            [587,2,.06],[698,2,.06],[880,2,.06],[1175,4,.09],[880,2,.06],[698,2,.06],[587,4,.07]],
+    bass:[110,110,147,147,165,165,123,123] },
+  { name:'PIXEL RUSH', bpm:190, wave:'square',
+    melody:[[784,1,.05],[880,1,.05],[988,1,.05],[1175,2,.07],[988,1,.05],[880,1,.05],[784,2,.06],
+            [698,1,.05],[784,1,.05],[880,1,.05],[1047,2,.07],[880,1,.05],[784,1,.05],[698,2,.06],
+            [659,1,.05],[784,1,.05],[988,1,.05],[1319,2,.08],[988,1,.05],[784,1,.05],[659,2,.06]],
+    bass:[98,98,131,131,147,147,110,110] },
+  { name:'BOSS MODE', bpm:200, wave:'sawtooth',
+    melody:[[220,2,.08],[262,2,.08],[220,2,.08],[330,4,.1],[311,2,.08],[262,2,.08],[220,4,.09],
+            [233,2,.08],[277,2,.08],[233,2,.08],[349,4,.1],[330,2,.08],[277,2,.08],[233,4,.09]],
+    bass:[82,82,110,110,123,123,87,87] }
 ];
-const bassSeq = [131,131,165,165,196,196,165,165];
-function initAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
-function beep(freq, dur, type='square', vol=0.08){
-  if(!audioCtx || !musicOn) return;
-  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-  o.type = type; o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, audioCtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-  o.connect(g); g.connect(audioCtx.destination);
-  o.start(); o.stop(audioCtx.currentTime + dur);
+function getSongs(){
+  try { const c = JSON.parse(localStorage.getItem('tetrisSongs') || 'null'); return c || DEFAULT_SONGS; }
+  catch(e){ return DEFAULT_SONGS; }
 }
-let melodyIdx = 0, bassIdx = 0;
+function saveSongs(s){ localStorage.setItem('tetrisSongs', JSON.stringify(s)); }
+function renderSongList(){
+  const songs = getSongs();
+  const el = document.getElementById('songList');
+  el.innerHTML = songs.map((s,i)=>
+    `<div class="song ${i===curSong?'active':''}" data-i="${i}">♪ ${s.name}</div>`).join('');
+  el.querySelectorAll('.song').forEach(d=>d.onclick = ()=>{
+    curSong = +d.dataset.i; renderSongList();
+    if(running && musicOn) playMusicLoop();
+  });
+}
 function playMusicLoop(){
   clearInterval(musicTimer);
-  melodyIdx = 0; bassIdx = 0;
+  noteIdx = 0; bassIdx = 0;
+  const song = getSongs()[curSong];
+  if(!song) return;
+  const interval = 60000 / song.bpm / 4;
   musicTimer = setInterval(()=>{
     if(!musicOn || !audioCtx) return;
-    const [f, d] = melody[melodyIdx];
-    beep(f, d * 0.12, 'square', 0.06);
-    if(melodyIdx % 2 === 0) beep(bassSeq[bassIdx % bassSeq.length], 0.25, 'triangle', 0.05);
-    bassIdx++;
-    melodyIdx = (melodyIdx + 1) % melody.length;
-  }, 130);
+    const [f,d,v] = song.melody[noteIdx % song.melody.length];
+    if(f>0) beep(f, d*interval*0.9, song.wave, v||0.07);
+    if(noteIdx % 2 === 0) beep(song.bass[bassIdx % song.bass.length], interval*1.6, 'triangle', 0.05);
+    if(noteIdx % 4 === 2) beep(6000, 0.03, 'square', 0.015);
+    bassIdx++; noteIdx++;
+  }, interval);
 }
-function sfxClear(){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,0.12,'square',0.1), i*60)); }
-function sfxOver(){ [392,330,262,196].forEach((f,i)=>setTimeout(()=>beep(f,0.3,'sawtooth',0.1), i*180)); }
+function initAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+function beep(freq, dur, type='square', vol=0.08, when=0){
+  if(!audioCtx || !musicOn) return;
+  const t = audioCtx.currentTime + when;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur);
+}
+function sfxClear(){ [523,659,784,1047].forEach((f,i)=>beep(f,0.12,'square',0.1,i*0.06)); }
+function sfxLevel(){ [392,523,659,784,1047,1319].forEach((f,i)=>beep(f,0.1,'square',0.1,i*0.07)); }
+function sfxOver(){ [392,330,262,196,131].forEach((f,i)=>beep(f,0.3,'sawtooth',0.1,i*0.18)); }
+function sfxCoin(){ [988,1319].forEach((f,i)=>beep(f,0.09,'square',0.12,i*0.09)); }
 
-// ============ TETRIS ============
+// Modal añadir canción
+const songModal = document.getElementById('songModal');
+document.getElementById('addSongBtn').onclick = ()=> songModal.classList.remove('hidden');
+document.getElementById('cancelSongBtn').onclick = ()=> songModal.classList.add('hidden');
+document.getElementById('saveSongBtn').onclick = ()=>{
+  const name = document.getElementById('songNameIn').value.trim().toUpperCase() || 'MI CANCION';
+  const bpm = Math.min(240, Math.max(80, parseInt(document.getElementById('songBpmIn').value)||150));
+  const notes = document.getElementById('songNotesIn').value.trim();
+  const melody = notes.split(',').map(n=>{
+    const [f,d] = n.split(':').map(x=>parseFloat(x));
+    if(isNaN(f)) return null;
+    return [f, isNaN(d)?4:d, 0.07];
+  }).filter(Boolean);
+  if(melody.length < 4){ alert('Añade al menos 4 notas con el formato frecuencia:duración'); return; }
+  const songs = getSongs();
+  songs.push({ name, bpm, wave:'square', melody, bass:[110,110,131,131,147,147,98,98] });
+  saveSongs(songs);
+  curSong = songs.length - 1;
+  renderSongList();
+  songModal.classList.add('hidden');
+  if(running && musicOn) playMusicLoop();
+};
+
+// ==================== TETRIS (motor reutilizable) ====================
 const COLS=10, ROWS=20, BLOCK=30;
-const canvas = document.getElementById('board'), ctx = canvas.getContext('2d');
-const nextCv = document.getElementById('next'), nctx = nextCv.getContext('2d');
 const COLORS = { I:'#00e5ff', O:'#ffe600', T:'#c084fc', S:'#00e676', Z:'#ff2ea6', J:'#536dfe', L:'#ff9100' };
 const SHAPES = {
   I:[[1,1,1,1]], O:[[1,1],[1,1]],
   T:[[0,1,0],[1,1,1]], S:[[0,1,1],[1,1,0]],
   Z:[[1,1,0],[0,1,1]], J:[[1,0,0],[1,1,1]], L:[[0,0,1],[1,1,1]]
 };
-let board, piece, nextPiece, score, level, lines, dropCounter, dropInterval, lastTime, running=false, gameOver=false;
-let scoreThreshold = 500;
-
 function newBoard(){ return Array.from({length:ROWS},()=>Array(COLS).fill(null)); }
 function randomPiece(){
   const keys = Object.keys(SHAPES);
   const k = keys[Math.floor(Math.random()*keys.length)];
   return { shape: SHAPES[k].map(r=>[...r]), color: COLORS[k], k };
 }
-function rotate(shape){
+function rotateShape(shape){
   const N = shape.length, M = shape[0].length;
   const r = Array.from({length:M},()=>Array(N).fill(0));
   for(let y=0;y<N;y++) for(let x=0;x<M;x++) r[x][N-1-y] = shape[y][x];
@@ -182,98 +344,201 @@ function collide(bd, p, ox=0, oy=0, shape=null){
   }
   return false;
 }
-function spawn(){
-  piece = nextPiece || randomPiece();
-  nextPiece = randomPiece();
-  piece.x = Math.floor((COLS - piece.shape[0].length)/2);
-  piece.y = -1;
-  if(collide(board, piece)) endGame();
-  drawNext();
+function ghostY(bd, p){
+  let gy = p.y;
+  while(!collide(bd, p, 0, gy - p.y + 1)) gy++;
+  return gy;
 }
-function merge(){
-  piece.shape.forEach((row,y)=>row.forEach((v,x)=>{
-    if(v && piece.y+y>=0) board[piece.y+y][piece.x+x] = piece.color;
-  }));
+function drawBlock(c, x, y, size, color, alpha=1){
+  c.save(); c.globalAlpha = alpha;
+  c.fillStyle = color; c.fillRect(x, y, size, size);
+  if(alpha > 0.5){
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x, y, size, size/5);
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x, y+size*4/5, size, size/5);
+  }
+  c.strokeStyle = '#000'; c.strokeRect(x, y, size, size);
+  c.restore();
 }
-function clearLines(){
-  let cleared = 0;
-  for(let y=ROWS-1;y>=0;y--){
-    if(board[y].every(c=>c)){
-      board.splice(y,1); board.unshift(Array(COLS).fill(null));
-      cleared++; y++;
+function drawBoard(ctx2, g, showGhost=true){
+  ctx2.clearRect(0,0,300,600);
+  ctx2.strokeStyle = '#151530';
+  for(let x=0;x<=COLS;x++){ ctx2.beginPath(); ctx2.moveTo(x*BLOCK,0); ctx2.lineTo(x*BLOCK,ROWS*BLOCK); ctx2.stroke(); }
+  for(let y=0;y<=ROWS;y++){ ctx2.beginPath(); ctx2.moveTo(0,y*BLOCK); ctx2.lineTo(COLS*BLOCK,y*BLOCK); ctx2.stroke(); }
+  g.board.forEach((row,y)=>row.forEach((c,x)=>{ if(c) drawBlock(ctx2, x*BLOCK, y*BLOCK, BLOCK, c); }));
+  if(g.piece && g.running){
+    // FANTASMA: pieza transparente donde va a caer
+    if(showGhost){
+      const gy = ghostY(g.board, g.piece);
+      g.piece.shape.forEach((row,y)=>row.forEach((v,x)=>{
+        if(v && gy+y>=0) drawBlock(ctx2, (g.piece.x+x)*BLOCK, (gy+y)*BLOCK, BLOCK, g.piece.color, 0.22);
+      }));
+    }
+    // posición suavizada (interpolación vertical)
+    const py = g.dispY !== undefined ? g.dispY : g.piece.y;
+    g.piece.shape.forEach((row,y)=>row.forEach((v,x)=>{
+      if(v && py+y>=0) drawBlock(ctx2, (g.piece.x+x)*BLOCK, (py+y)*BLOCK, BLOCK, g.piece.color);
+    }));
+  }
+}
+
+// ==================== CLASE JUGADOR ====================
+class Player {
+  constructor(canvasId, isP1){
+    this.cv = document.getElementById(canvasId);
+    this.ctx = this.cv.getContext('2d');
+    this.isP1 = isP1;
+    this.reset();
+  }
+  reset(){
+    this.board = newBoard();
+    this.piece = null; this.nextPiece = randomPiece();
+    this.score = 0; this.level = 1; this.lines = 0;
+    this.scoreThreshold = 500;
+    this.dropInterval = 800; this.dropCounter = 0; this.lastTime = 0;
+    this.running = false; this.dispY = 0;
+    // DAS: movimiento horizontal fluido
+    this.moveDir = 0; this.dasTimer = 0; this.dasDelay = 10; this.dasSpeed = 2; // frames
+    this.softDrop = false;
+  }
+  spawn(){
+    this.piece = this.nextPiece || randomPiece();
+    this.nextPiece = randomPiece();
+    this.piece.x = Math.floor((COLS - this.piece.shape[0].length)/2);
+    this.piece.y = -1;
+    this.dispY = -1;
+    if(collide(this.board, this.piece)){ this.die(); return false; }
+    return true;
+  }
+  die(){
+    this.running = false;
+    if(mode === '1p' || mode === 'online') endGame();
+    else {
+      // 2P local: gana el otro
+      document.getElementById('p2result').textContent = this.isP1 ? '¡GANA JUGADOR 2! 🏆' : '¡GANA JUGADOR 1! 🏆';
+      document.getElementById('p2scoreTxt').innerHTML = 'J1: '+(players[0].score)+' pts · J2: '+(players[1].score)+' pts';
+      document.getElementById('p2over').classList.remove('hidden');
+      runningAll = false;
+      sfxOver(); clearInterval(musicTimer);
     }
   }
-  if(cleared){
-    lines += cleared;
-    score += [0,100,300,500,800][cleared] * level;
-    sfxClear();
-    if(score >= scoreThreshold){
-      level++;
-      scoreThreshold += 500;
-      dropInterval = Math.max(80, 800 - (level-1)*70);
-      showLevelUp();
+  merge(){
+    this.piece.shape.forEach((row,y)=>row.forEach((v,x)=>{
+      if(v && this.piece.y+y>=0) this.board[this.piece.y+y][this.piece.x+x] = this.piece.color;
+    }));
+  }
+  clearLines(){
+    let cleared = 0;
+    for(let y=ROWS-1;y>=0;y--){
+      if(this.board[y].every(c=>c)){
+        this.board.splice(y,1); this.board.unshift(Array(COLS).fill(null));
+        cleared++; y++;
+      }
     }
-    updateHUD();
+    if(cleared){
+      this.lines += cleared;
+      this.score += [0,100,300,500,800][cleared] * this.level;
+      sfxClear();
+      // en online: enviar líneas basura al rival
+      if(mode === 'online' && conn && conn.open){
+        conn.send({ t:'garbage', n: cleared-1 > 0 ? cleared-1 : 0 });
+        if(cleared-1 > 0) addGarbage(this === players[0] ? players[1] : this, cleared-1);
+      } else if(mode === '2p' && cleared >= 2){
+        addGarbage(this === players[0] ? players[1] : this, cleared-1);
+      }
+      if(this.score >= this.scoreThreshold){
+        this.level++;
+        this.scoreThreshold += 500;
+        this.dropInterval = Math.max(80, 800 - (this.level-1)*70);
+        if(this.isP1 || mode !== '2p'){
+          showLevelUp(); sfxLevel();
+          curSong = (this.level-1) % getSongs().length;
+          renderSongList();
+          if(musicOn) playMusicLoop();
+        }
+      }
+      updateHUD();
+    }
+  }
+  drop(){
+    if(!collide(this.board, this.piece, 0, 1)){ this.piece.y++; }
+    else { this.merge(); this.clearLines(); if(this.running) this.spawn(); }
+  }
+  hardDrop(){
+    while(!collide(this.board, this.piece, 0, 1)){ this.piece.y++; this.score += 2; }
+    this.drop(); updateHUD();
+  }
+  addGarbage(n){
+    for(let i=0;i<n;i++){
+      this.board.shift();
+      const row = Array(COLS).fill('#555');
+      row[Math.floor(Math.random()*COLS)] = null;
+      this.board.push(row);
+    }
+    if(collide(this.board, this.piece)) this.die();
+  }
+  update(delta){
+    if(!this.running) return;
+    // DAS: movimiento horizontal continuo y fluido
+    if(this.moveDir !== 0){
+      this.dasTimer += delta;
+      if(this.dasTimer > this.dasDelay * 16.7){
+        if(!collide(this.board, this.piece, this.moveDir, 0)) this.piece.x += this.moveDir;
+        this.dasTimer = this.dasDelay * 16.7 - (16.7 / this.dasSpeed * 16.7) * 0; // repetición continua
+        this.dasTimer = this.dasDelay * 16.7;
+        // repetir cada pocos frames
+        this.dasRepeat = (this.dasRepeat||0) + 1;
+        if(this.dasRepeat >= this.dasSpeed){ this.dasRepeat = 0; }
+      }
+    } else this.dasTimer = 0;
+    this.dropCounter += delta;
+    const interval = this.softDrop ? Math.min(50, this.dropInterval) : this.dropInterval;
+    if(this.dropCounter > interval){
+      this.drop(); this.dropCounter = 0;
+      if(this.softDrop && this.piece){ this.score += 1; updateHUD(); }
+    }
+    // interpolación vertical suave
+    if(this.piece){
+      const target = this.piece.y;
+      this.dispY += (target - this.dispY) * Math.min(1, delta/45);
+      if(Math.abs(target - this.dispY) < 0.02) this.dispY = target;
+    }
+    drawBoard(this.ctx, this);
   }
 }
-function drop(){
-  if(!collide(board, piece, 0, 1)){ piece.y++; }
-  else {
-    merge(); clearLines(); spawn();
-  }
-  draw();
-}
-function hardDrop(){ while(!collide(board, piece, 0, 1)){ piece.y++; score += 2; } drop(); updateHUD(); }
-function move(dir){ if(!collide(board, piece, dir, 0)) { piece.x += dir; draw(); } }
-function rotatePiece(){
-  const r = rotate(piece.shape);
-  if(!collide(board, piece, 0, 0, r)) { piece.shape = r; draw(); }
-  else if(!collide(board, piece, 1, 0, r)) { piece.shape = r; piece.x++; draw(); }
-  else if(!collide(board, piece, -1, 0, r)) { piece.shape = r; piece.x--; draw(); }
+function addGarbage(p, n){ if(p && p.running && n>0) p.addGarbage(n); }
+
+// ==================== ESTADO GLOBAL ====================
+const players = [new Player('board', true), new Player('board2', false)];
+let mode = '1p', runningAll = false;
+
+function updateHUD(){
+  document.getElementById('score').textContent = players[0].score;
+  document.getElementById('level').textContent = players[0].level;
+  document.getElementById('lines').textContent = players[0].lines;
 }
 function showLevelUp(){
   const el = document.getElementById('levelUp');
   el.style.display = 'block';
   setTimeout(()=>el.style.display='none', 1200);
 }
-function updateHUD(){
-  document.getElementById('score').textContent = score;
-  document.getElementById('level').textContent = level;
-  document.getElementById('lines').textContent = lines;
-}
-function drawBlock(c, x, y, size, color){
-  c.fillStyle = color;
-  c.fillRect(x, y, size, size);
-  c.fillStyle = 'rgba(255,255,255,.35)';
-  c.fillRect(x, y, size, size/5);
-  c.fillStyle = 'rgba(0,0,0,.3)';
-  c.fillRect(x, y+size*4/5, size, size/5);
-  c.strokeStyle = '#000'; c.strokeRect(x, y, size, size);
-}
-function draw(){
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  // grid
-  ctx.strokeStyle = '#151530';
-  for(let x=0;x<=COLS;x++){ ctx.beginPath(); ctx.moveTo(x*BLOCK,0); ctx.lineTo(x*BLOCK,ROWS*BLOCK); ctx.stroke(); }
-  for(let y=0;y<=ROWS;y++){ ctx.beginPath(); ctx.moveTo(0,y*BLOCK); ctx.lineTo(COLS*BLOCK,y*BLOCK); ctx.stroke(); }
-  board.forEach((row,y)=>row.forEach((c,x)=>{ if(c) drawBlock(ctx, x*BLOCK, y*BLOCK, BLOCK, c); }));
-  if(piece){
-    piece.shape.forEach((row,y)=>row.forEach((v,x)=>{
-      if(v && piece.y+y>=0) drawBlock(ctx, (piece.x+x)*BLOCK, (piece.y+y)*BLOCK, BLOCK, piece.color);
-    }));
-  }
-}
 function drawNext(){
+  const nctx = document.getElementById('next').getContext('2d');
   nctx.clearRect(0,0,100,100);
-  if(!nextPiece) return;
-  const s = 22, w = nextPiece.shape[0].length*s, h = nextPiece.shape.length*s;
+  const np = players[0].nextPiece;
+  if(!np) return;
+  const s = 22, w = np.shape[0].length*s, h = np.shape.length*s;
   const ox = (100-w)/2, oy = (100-h)/2;
-  nextPiece.shape.forEach((row,y)=>row.forEach((v,x)=>{
-    if(v) drawBlock(nctx, ox+x*s, oy+y*s, s, nextPiece.color);
-  }));
+  np.shape.forEach((row,y)=>row.forEach((v,x)=>{ if(v) drawBlock(nctx, ox+x*s, oy+y*s, s, np.color); }));
+}
+function gameLoop(time=0){
+  if(!runningAll) return;
+  const delta = time - (gameLoop.last || time);
+  gameLoop.last = time;
+  players.forEach(p=>p.update(delta));
+  requestAnimationFrame(gameLoop);
 }
 
-// ============ RANKING (compartido vía localStorage) ============
+// ==================== RANKING ====================
 function getRanking(){
   try { return JSON.parse(localStorage.getItem('tetrisRanking') || '[]'); } catch(e){ return []; }
 }
@@ -282,54 +547,94 @@ function renderRanking(){
   const r = getRanking().sort((a,b)=>b.score-a.score).slice(0,10);
   const el = document.getElementById('ranking');
   if(!r.length){ el.innerHTML = '<div style="text-align:center;color:#555">SIN PUNTUACIONES<br>¡SÉ EL PRIMERO!</div>'; return; }
-  el.innerHTML = r.map((e,i)=>
-    `<div class="row ${i===0?'top':''}"><span>${i+1}. ${e.name}</span><span>${e.score}</span></div>`
-  ).join('');
+  el.innerHTML = r.map((e,i)=>{
+    const cls = i===0 ? 'top' : (e.rank === lastPlayerRank ? 'me' : '');
+    return `<div class="row ${cls}"><span>${i+1}. ${e.name}</span><span>${e.score}</span></div>`;
+  }).join('');
 }
+let lastPlayerRank = -1;
 
-// ============ FLUJO DE JUEGO ============
+// ==================== FLUJO ====================
 function startGame(){
-  board = newBoard();
-  score = 0; level = 1; lines = 0;
-  scoreThreshold = 500;
-  dropInterval = 800; dropCounter = 0; lastTime = 0;
-  gameOver = false; running = true;
-  nextPiece = randomPiece();
-  spawn(); updateHUD(); draw();
-  document.getElementById('startScreen').classList.add('hidden');
-  document.getElementById('gameOverScreen').classList.add('hidden');
+  players[0].reset();
+  players[0].running = true;
+  players[0].spawn();
+  if(mode === '2p'){
+    players[1].reset();
+    players[1].running = true;
+    players[1].spawn();
+    document.getElementById('p2over').classList.add('hidden');
+  }
+  runningAll = true;
+  curSong = 0;
+  updateHUD(); drawNext(); renderSongList(); renderRanking();
+  drawBoard(players[0].ctx, players[0]);
+  if(mode === '2p') drawBoard(players[1].ctx, players[1]);
+  ['menuScreen','startScreen','gameOverScreen','onlineScreen'].forEach(id=>
+    document.getElementById(id).classList.add('hidden'));
   initAudio();
   if(audioCtx.state === 'suspended') audioCtx.resume();
+  sfxCoin();
   if(musicOn) playMusicLoop();
-  requestAnimationFrame(update);
-}
-function update(time=0){
-  if(!running) return;
-  const delta = time - lastTime;
-  lastTime = time;
-  dropCounter += delta;
-  if(dropCounter > dropInterval){ drop(); dropCounter = 0; }
-  requestAnimationFrame(update);
+  gameLoop.last = 0;
+  requestAnimationFrame(gameLoop);
 }
 function endGame(){
-  running = false; gameOver = true;
-  sfxOver();
-  clearInterval(musicTimer);
-  document.getElementById('finalScore').textContent = score;
+  runningAll = false;
+  sfxOver(); clearInterval(musicTimer);
+  document.getElementById('finalScore').textContent = players[0].score;
   const r = getRanking();
-  const qualifies = r.length < 10 || score > Math.min(...r.map(e=>e.score));
+  const qualifies = r.length < 10 || players[0].score > Math.min(...r.map(e=>e.score));
   document.getElementById('nameEntry').style.display = qualifies ? 'block' : 'none';
   document.getElementById('afterSave').style.display = qualifies ? 'none' : 'block';
-  if(!qualifies) document.getElementById('afterSave').style.display = 'block';
   document.getElementById('gameOverScreen').classList.remove('hidden');
 }
+function backToMenu(){
+  runningAll = false; clearInterval(musicTimer);
+  ['startScreen','gameOverScreen','onlineScreen','p2over'].forEach(id=>
+    document.getElementById(id).classList.add('hidden'));
+  document.getElementById('menuScreen').classList.remove('hidden');
+  document.getElementById('p2wrap').style.display = 'none';
+  document.getElementById('p1info').style.display = 'none';
+  document.getElementById('chatPanel').style.display = 'none';
+  document.getElementById('netStatus').textContent = '';
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+  conn = null; isHost = false;
+}
+document.getElementById('btn1p').onclick = ()=>{
+  mode = '1p';
+  document.getElementById('modeTitle').textContent = 'TETRIS ARCADE';
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+};
+document.getElementById('btn2p').onclick = ()=>{
+  mode = '2p';
+  document.getElementById('p2wrap').style.display = 'block';
+  document.getElementById('p1info').style.display = 'block';
+  document.getElementById('modeTitle').textContent = 'DUELO LOCAL';
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+};
+document.getElementById('btnOnline').onclick = ()=>{
+  mode = 'online';
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('onlineScreen').classList.remove('hidden');
+  document.getElementById('chatPanel').style.display = 'block';
+  initPeer();
+};
+document.getElementById('btnBackOnline').onclick = backToMenu;
+document.getElementById('menuBtn').onclick = backToMenu;
 document.getElementById('startBtn').onclick = startGame;
 document.getElementById('restartBtn').onclick = startGame;
 document.getElementById('saveScore').onclick = ()=>{
   let name = document.getElementById('initials').value.toUpperCase().replace(/[^A-ZÑ]/g,'').padEnd(3,'A').slice(0,3);
   const r = getRanking();
-  r.push({ name, score, date: new Date().toISOString() });
+  r.push({ name, score: players[0].score, date: new Date().toISOString() });
   saveRanking(r);
+  const sorted = [...r].sort((a,b)=>b.score-a.score);
+  lastPlayerRank = sorted.findIndex(e=>e.name===name && e.score===players[0].score);
+  document.getElementById('rankMsg').textContent =
+    lastPlayerRank === 0 ? '¡NUEVO RÉCORD! 🥇' : `PUESTO #${lastPlayerRank+1} EN EL RANKING`;
   renderRanking();
   document.getElementById('nameEntry').style.display = 'none';
   document.getElementById('afterSave').style.display = 'block';
@@ -337,18 +642,137 @@ document.getElementById('saveScore').onclick = ()=>{
 document.getElementById('muteBtn').onclick = function(){
   musicOn = !musicOn;
   this.textContent = musicOn ? '♪ MÚSICA: ON' : '♪ MÚSICA: OFF';
-  if(musicOn && running){ initAudio(); playMusicLoop(); } else { clearInterval(musicTimer); }
+  if(musicOn && runningAll){ initAudio(); playMusicLoop(); } else clearInterval(musicTimer);
 };
-document.addEventListener('keydown', e=>{
-  if(!running) return;
-  if(e.code === 'ArrowLeft') move(-1);
-  else if(e.code === 'ArrowRight') move(1);
-  else if(e.code === 'ArrowDown'){ drop(); score += 1; updateHUD(); }
-  else if(e.code === 'ArrowUp') rotatePiece();
-  else if(e.code === 'Space'){ e.preventDefault(); hardDrop(); }
+
+// ==================== ONLINE (PeerJS) + CHAT ====================
+let peer = null, conn = null, isHost = false;
+function initPeer(){
+  if(peer) return;
+  document.getElementById('netInfo').textContent = 'CONECTANDO AL SERVIDOR...';
+  peer = new Peer();
+  peer.on('open', id=>{
+    document.getElementById('netInfo').innerHTML =
+      'TU CÓDIGO DE PARTIDA:<br><span style="font-size:14px;color:#ffe600">'+id+'</span>';
+  });
+  peer.on('connection', c=>{
+    conn = c; isHost = true;
+    setupConn();
+  });
+  peer.on('error', e=>{
+    document.getElementById('netInfo').textContent = 'ERROR: ' + e.type + ' — reintenta';
+  });
+}
+document.getElementById('btnHost').onclick = ()=>{
+  if(!peer) initPeer();
+  else if(peer.id) document.getElementById('netInfo').innerHTML =
+    'TU CÓDIGO DE PARTIDA:<br><span style="font-size:14px;color:#ffe600">'+peer.id+'</span>';
+  chatMsg('Esperando rival... comparte tu código', 'sys');
+};
+document.getElementById('btnJoin').onclick = ()=>{
+  const code = document.getElementById('joinCode').value.trim();
+  if(!code || !peer){ alert('Espera a que cargue tu código o revisa el código del rival'); return; }
+  conn = peer.connect(code);
+  isHost = false;
+  setupConn();
+};
+function setupConn(){
+  conn.on('open', ()=>{
+    document.getElementById('onlineScreen').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+    document.getElementById('modeTitle').textContent = 'DUELO ONLINE';
+    document.getElementById('netStatus').textContent = '● RIVAL CONECTADO';
+    chatMsg('¡Rival conectado! Pulsad INSERTAR MONEDA (el anfitrión empieza).', 'sys');
+  });
+  conn.on('data', d=>{
+    if(d.t === 'garbage' && d.n > 0) addGarbage(players[0], d.n);
+    else if(d.t === 'chat') chatMsg('RIVAL: ' + d.msg);
+    else if(d.t === 'start' && !runningAll) startGame();
+    else if(d.t === 'over') chatMsg('El rival ha terminado con ' + d.score + ' puntos', 'sys');
+  });
+  conn.on('close', ()=>{ chatMsg('Rival desconectado', 'sys'); document.getElementById('netStatus').textContent = ''; });
+}
+function chatMsg(msg, cls=''){
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  if(cls) div.className = cls;
+  div.textContent = msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+document.getElementById('chatInput').addEventListener('keydown', e=>{
+  e.stopPropagation();
+  if(e.key === 'Enter'){
+    const msg = e.target.value.trim();
+    if(msg && conn && conn.open) conn.send({ t:'chat', msg:'YO: ' + msg });
+    chatMsg('YO: ' + msg);
+    e.target.value = '';
+  }
 });
+
+// ==================== TECLADO (fluido, con DAS) ====================
+function litKey(id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.classList.add('lit');
+  setTimeout(()=>el.classList.remove('lit'), 120);
+}
+const heldKeys = {};
+document.addEventListener('keydown', e=>{
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const p1 = players[0];
+  if(!runningAll) return;
+  // Jugador 1
+  if(e.code === 'ArrowLeft' && !heldKeys.ArrowLeft){ heldKeys.ArrowLeft = true; p1.moveDir = -1; p1.dasTimer = 0; litKey('k-left'); }
+  else if(e.code === 'ArrowRight' && !heldKeys.ArrowRight){ heldKeys.ArrowRight = true; p1.moveDir = 1; p1.dasTimer = 0; litKey('k-right'); }
+  else if(e.code === 'ArrowDown'){ p1.softDrop = true; litKey('k-down'); }
+  else if(e.code === 'ArrowUp' && !heldKeys.ArrowUp){ heldKeys.ArrowUp = true; rotateP(p1); litKey('k-up'); }
+  else if(e.code === 'Space'){ e.preventDefault(); if(!heldKeys.Space){ heldKeys.Space = true; p1.hardDrop(); litKey('k-space'); } }
+  // Jugador 2 (local)
+  if(mode === '2p'){
+    const p2 = players[1];
+    if(e.code === 'KeyA' && !heldKeys.KeyA){ heldKeys.KeyA = true; p2.moveDir = -1; p2.dasTimer = 0; }
+    else if(e.code === 'KeyD' && !heldKeys.KeyD){ heldKeys.KeyD = true; p2.moveDir = 1; p2.dasTimer = 0; }
+    else if(e.code === 'KeyS'){ p2.softDrop = true; }
+    else if(e.code === 'KeyW' && !heldKeys.KeyW){ heldKeys.KeyW = true; rotateP(p2); }
+    else if(e.code === 'KeyX' && !heldKeys.KeyX){ heldKeys.KeyX = true; p2.hardDrop(); }
+  }
+});
+document.addEventListener('keyup', e=>{
+  const p1 = players[0];
+  if(e.code === 'ArrowLeft' && p1.moveDir === -1){ p1.moveDir = 0; heldKeys.ArrowLeft = false; }
+  if(e.code === 'ArrowRight' && p1.moveDir === 1){ p1.moveDir = 0; heldKeys.ArrowRight = false; }
+  if(e.code === 'ArrowDown') p1.softDrop = false;
+  if(e.code === 'Space') heldKeys.Space = false;
+  if(e.code === 'ArrowUp') heldKeys.ArrowUp = false;
+  if(mode === '2p'){
+    const p2 = players[1];
+    if(e.code === 'KeyA' && p2.moveDir === -1){ p2.moveDir = 0; heldKeys.KeyA = false; }
+    if(e.code === 'KeyD' && p2.moveDir === 1){ p2.moveDir = 0; heldKeys.KeyD = false; }
+    if(e.code === 'KeyS') p2.softDrop = false;
+    if(e.code === 'KeyW') heldKeys.KeyW = false;
+    if(e.code === 'KeyX') heldKeys.KeyX = false;
+  }
+});
+function rotateP(p){
+  const r = rotateShape(p.piece.shape);
+  if(!collide(p.board, p, 0, 0, r)) p.piece.shape = r;
+  else if(!collide(p.board, p, 1, 0, r)){ p.piece.shape = r; p.piece.x++; }
+  else if(!collide(p.board, p, -1, 0, r)){ p.piece.shape = r; p.piece.x--; }
+}
+// Flechas en pantalla (móvil)
+document.getElementById('k-left').onmousedown = ()=>{ if(runningAll){ players[0].moveDir=-1; } };
+document.getElementById('k-right').onmousedown = ()=>{ if(runningAll){ players[0].moveDir=1; } };
+document.getElementById('k-down').onmousedown = ()=>{ if(runningAll) players[0].softDrop=true; };
+document.getElementById('k-up').onclick = ()=>{ if(runningAll) rotateP(players[0]); };
+document.getElementById('k-space').onclick = ()=>{ if(runningAll) players[0].hardDrop(); };
+document.addEventListener('mouseup', ()=>{ players[0].moveDir = 0; players[0].softDrop = false; });
+
+// Init
+renderSongList();
 renderRanking();
-draw();
+players[0].board = newBoard();
+drawBoard(players[0].ctx, players[0]);
 </script>
 </body>
 </html>
