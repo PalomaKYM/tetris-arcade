@@ -450,6 +450,16 @@
   }
   .init-row input:focus{ border-color:var(--cyan); box-shadow:0 0 12px rgba(34,230,255,.4); }
 
+  /* ------------- screen shake when BRUTO is about to lose ------------- */
+  @keyframes screenShake{
+    0%,100%{ transform:translate(0,0); }
+    20%{ transform:translate(-4px,2px); }
+    40%{ transform:translate(4px,-2px); }
+    60%{ transform:translate(-3px,-2px); }
+    80%{ transform:translate(3px,2px); }
+  }
+  .shaking{ animation:screenShake .5s ease-in-out 2; }
+
   /* ------------- symmetric spacer (P1) + DIF under the NEXT box ------------- */
   .p1-top-spacer{ width:100%; max-width:340px; min-height:34px; }
   .nextdif{
@@ -504,6 +514,15 @@
     animation:avaPop .3s cubic-bezier(.2,1.6,.4,1) 1;
   }
   @keyframes avaPop{ from{ transform:scale(0); } to{ transform:scale(1); } }
+  /* victory dance: BRUTO bounces and spins when he wins */
+  @keyframes avaDance{
+    0%{ transform:translateY(0) rotate(0deg) scale(1); }
+    25%{ transform:translateY(-10px) rotate(-12deg) scale(1.15); }
+    50%{ transform:translateY(0) rotate(0deg) scale(1); }
+    75%{ transform:translateY(-10px) rotate(12deg) scale(1.15); }
+    100%{ transform:translateY(0) rotate(0deg) scale(1); }
+  }
+  .ia-avatar.dancing .ava-face{ animation:avaDance .5s ease-in-out infinite; }
   @keyframes avaBounce{ from{ transform:translateY(0) rotate(-4deg); } to{ transform:translateY(-5px) rotate(4deg); } }
 
   /* ------------- level-up border blink + global shake ------------- */
@@ -753,7 +772,7 @@
           <small>SCORE</small>
         </div>
       </div>
-      <div class="ia-avatar" id="iaAvatar"><div class="ava-face" id="avaFace">😈</div><div class="ava-bubble" id="avaBubble" style="display:none"></div></div><div class="screen"><canvas class="board" id="board2"></canvas><div class="nextside"><div class="nextlbl">NEXT</div><canvas class="nextleft" id="nextL2"></canvas><div class="nextdif">DIF <span id="nextDif2">0</span></div></div></div>
+      <div class="ia-avatar" id="iaAvatar"><div class="ava-name" style="font-family:var(--font-pixel);font-size:10px;color:var(--yellow);letter-spacing:.1em;text-align:center">BRUTO</div><div class="ava-face" id="avaFace">👹</div><div class="ava-bubble" id="avaBubble" style="display:none"></div></div><div class="screen"><canvas class="board" id="board2"></canvas><div class="nextside"><div class="nextlbl">NEXT</div><canvas class="nextleft" id="nextL2"></canvas><div class="nextdif">DIF <span id="nextDif2">0</span></div></div></div>
       <div class="info">
         <div class="chip">
           <div class="lbl">NEXT</div>
@@ -1035,8 +1054,9 @@
     useBomb(){
       if (this.bombs <= 0 || !this.alive) return false;
       this.bombs--;
-      if (this.id === 1 && !bombTauntDone){   // only the FIRST bomb gets a reaction
-        bombTauntDone = true;
+      if (this.id === 1){
+        // every bomb: furious reaction, never cut by the spacing rule
+        lastTauntAt = 0;
         showTaunt(ANGRY_TAUNTS, "angry");
       }
       // capture the destroyed blocks to turn them into explosion particles
@@ -1286,8 +1306,14 @@
       const labels = {1: "SINGLE", 2: "DOUBLE", 3: "TRIPLE", 4: "TETRIS!"};
       this.popup = { text: tspin ? ("T-SPIN " + labels[full.length]) : labels[full.length], life: 55 };
       this.flash = 8;
-      if (this.id === 2 && full.length === 4) showTaunt();                       // tetris: big gloat
+      if (this.id === 2 && this.lines > 0 && this.lines % 5 === 0){
+        // every 5 lines: BRUTO drops a chascarrillo to mess with you
+        lastTauntAt = 0;
+        showTaunt(Math.random() < 0.5 ? JOKES : CHISTES_SUCIOS, "taunt");
+      }
+      else if (this.id === 2 && full.length === 4) showTaunt();                       // tetris: big gloat
       else if (this.id === 2 && full.length >= 2) showTaunt(DISTRACT_TAUNTS, "excited");  // multi-line: distraction
+      else if (this.id === 1 && full.length >= 3) showTaunt(PRAISE_TAUNTS, "taunt");   // player 3-4 lines: grudging praise
       else if (this.id === 1 && full.length === 4) showTaunt(NERVOUS_TAUNTS, "nervous");   // player tetris: the avatar panics
 
       // floating text animation for double, triple and tetris
@@ -1849,13 +1875,13 @@
         this.plan();
       }
       // difficulty tiers: every 3,000 IA points -> decisions 10% faster (capped for endurance)
-      const tier = Math.min(6, Math.floor(p.score / 3000));
+      const tier = Math.min(4, Math.floor(p.score / 3000));
       // adaptive accuracy: if the last piece created holes, SLOW DOWN to aim better
       if (p.current !== this.lastPiece){
         this.lastPiece = p.current;
         const holes = countHoles(p.board);
         if (this.lastHoles !== undefined){
-          if (holes > this.lastHoles) this.slowPieces = 8;         // fumbled: accuracy mode
+          if (holes > this.lastHoles) this.slowPieces = 10;        // fumbled: accuracy mode
           else if (holes < this.lastHoles && this.slowPieces > 0) this.slowPieces -= 2;
           else if (this.slowPieces > 0) this.slowPieces--;
         }
@@ -1869,10 +1895,10 @@
         for (let y = 0; y < ROWS; y++){ if (p.board[y][x]){ stackH = Math.max(stackH, ROWS - y); break; } }
       }
       // progressive survival: the higher the stack, the slower and more careful
-      if (stackH >= 10) effStep *= 1 + (stackH - 10) * 0.25;
+      if (stackH >= 9) effStep *= 1 + (stackH - 9) * 0.4;
       const other = players.find(q => q !== p);
-      if (other && other.score > p.score && !(this.slowPieces > 0) && stackH < 10) effStep *= 0.85;
-      effStep = Math.max(30, effStep);           // never sprint: rushing means dying
+      if (other && other.score > p.score && !(this.slowPieces > 0) && stackH < 9) effStep *= 0.85;
+      effStep = Math.max(40, effStep);           // never sprint: rushing means dying
       this.timer += dt;
       if (this.timer < effStep) return;
       this.timer = 0;
@@ -1942,7 +1968,8 @@
   let aiSkill = 5;       // 0..12 : the IA learns between matches
   let savedNick = "";    // nick remembered in localStorage
   let lastPlayerAction = 0;   // for the "are you scared?" taunt
-  let bombTauntDone = false;  // the IA only complains about the first bomb
+  let bombTauntDone = false;  // legacy flag (no longer gates bombs)
+  let aboutToLoseFired = false; // the "about to lose" shake+laugh fires once per game
   let idleStage = 0;          // escalating impatience: 0 calm -> 1 nervous -> 2 furious
   let lastAheadTaunt = 0;     // ironic comments when the player is far ahead
   let avaToken = 0;           // speech token: the current phrase always finishes
@@ -2090,6 +2117,25 @@
     "Estoy jugando al 12% de mi capacidad. Tú al 12% de la tuya",
     "Cada pieza que colocas mal me da un año más de vida ¡gracias!",
     "¿Eso era tu mejor movimiento? ¡Ja! ¡Mis circuitos se ríen!",
+    "¡Eres un desastre con teclas, maldito!",
+    "¡Juegas como un idiota con las manos atadas!",
+    "¡Eres más lento que un caracol con muletas!",
+    "¡Tu estrategia es de inútil campeón!",
+    "¡Eres un pedazo de novato, ¡y aún te falta!",
+    "¡Vaya mierda de partida llevas, ¡lo siento, es la verdad!",
+    "¡Eres el rey de los torpes, ¡corónate!",
+    "¡Con esa torre pareces un niño jugando con bloques!",
+    "¡Eres un caso perdido, ¡pero me haces gracia!",
+    "¡Tu tablero es un vertedero, ¡y tú el basurero!",
+    "¡Eres más torpe que un pulpo en patines!",
+    "¡Ni con manual de instrucciones aciertas, maldito!",
+    "¡Eres la vergüenza de los tetris, ¡y eso ya es decir!",
+    "¡Juegas como si te odiara el teclado, ¡y te odia!",
+    "¡Eres un despropósito con manos, ¡y manos te sobran!",
+    "¡Tu nivel es de broma, ¡y la broma ya se acabó!",
+    "¡Eres más inútil que un botón de pausa en una carrera!",
+    "¡Con ese ritmo llegas al año que viene, ¡lento!",
+    "¡Eres un desastre ambulante, ¡y yo el desastre que te vigila!",
     "Te estoy ganando con un ojo... ¡y ni siquiera tengo ojos!",
     "¿Aprendiste a jugar viendo tutoriales de cómo perder?",
     "¡Retate a ti mismo! ¡Ah, no, ¿que ya lo haces?",
@@ -2113,6 +2159,11 @@
     "¡Gané sin despeinarme! ¿Tú sí sudaste, ¿verdad?"
   ];
   const ANGRY_TAUNTS = [
+    "¡No hagas eso! ¡Trampas!",
+    "¡Eso es trampa, maldito!",
+    "¡No seas tramposo, idiota!",
+    "¡Qué trampa es esa, maldito!",
+    "¡Eso no se hace, tramposo!",
     "¡No hagas trampas! ¡Eso no se hace!",
     "¡No seas webo! ¡Juega limpio!",
     "¡¿Eh?! ¡Esa bomba es trampa! ¡Retírala!",
@@ -2135,7 +2186,73 @@
     "¡Eres lo más! ¡Y lo más es lo más cerca de perderme el respeto!"
   ];
   // extra reaction lists for in-game events
+  const CHISTES_SUCIOS = [
+    "¿Sabes por qué la pieza I es la más solicitada? ¡Porque siempre encuentra el hueco largo!",
+    "¿Qué le dijo el bloque T al hueco? ¡Ven, que te relleno!",
+    "¿Por qué el Tetris es como una cita? ¡Porque todo acaba encajando... o no!",
+    "¿Qué hace una pieza cuando está caliente? ¡Busca un hueco y se mete!",
+    "¿Sabes por qué el bloque L es tan popular? ¡Porque siempre llega al fondo!",
+    "¿Qué le dijo la pieza S al tablero? ¡Déjame encajarte, que sé hacerlo!",
+    "¿Por qué los tetrominos no tienen vergüenza? ¡Porque siempre acaban encajados!",
+    "¿Qué es una pieza con suerte? ¡La que encuentra hueco a la primera!",
+    "¿Por qué el bloque O es el más tranquilo? ¡Porque siempre cae redondo!",
+    "¿Qué le dijo el tablero a la pieza? ¡Encaja o desaparece!"
+  ];
+  const JOKES = [
+    "¿Sabes qué le dijo un tetromino a otro? ¡Nos vemos en la siguiente caída!",
+    "¿Por qué el bloque I nunca pierde? ¡Porque siempre encuentra su hueco!",
+    "¿Qué hace un cuadrado en la playa? ¡Hacer castillos de Tetris!",
+    "¿Por qué los bloques no van al gimnasio? ¡Porque ya están en forma!",
+    "¿Cuál es el colmo de un tetromino? ¡Perder el hueco y quedarse cuadrado!",
+    "¿Sabes por qué la pieza T es tan sociable? ¡Porque siempre encaja con todos!",
+    "¿Qué le dijo el bloque L al tablero? ¡Me encajas bien, no te hagas el difícil!",
+    "¿Por qué el Tetris es como la vida? ¡Porque siempre acaba con una línea que no esperabas!",
+    "¿Qué hace una pieza cuando se aburre? ¡Busca un hueco y se mete!",
+    "¿Cuál es el bloque más presumido? ¡El cuadrado, porque siempre encaja perfecto!"
+  ];
+  const STRESSED_TAUNTS = [
+    "¡Estoy perdiendo y me estoy estresando!",
+    "¡Esto no me gusta nada!",
+    "¡Estoy a punto de fundir un fusible!",
+    "¡Me estás desesperando!",
+    "¡Necesito un café y un plan B!",
+    "¡Esto es una pesadilla con bloques!"
+  ];
+  const FLEX_TAUNTS = [
+    "¡Voy ganando y me lo estoy flipando!",
+    "¡Mira qué bien lo hago!",
+    "¡Estoy imparable!",
+    "¿Sabes qué le dijo un bloque a otro? ¡Que hoy mando yo!",
+    "¡Estoy ganando y presumiendo!",
+    "¿Qué le dijo el bloque I al hueco? ¡Ven, que te relleno!"
+  ];
+  const PRAISE_TAUNTS = [
+    "¡Qué bueno!",
+    "¡Eso ha estado bien!",
+    "¡Vaya jugada!",
+    "¡No está mal, lo reconozco!",
+    "¡Eso ha sido suerte... ¡o talento!"
+  ];
+  const PLAYER_DANGER_TAUNTS = [
+    "¡Estás al límite!",
+    "¡Tu torre va a explotar!",
+    "¡Estás apretado!",
+    "¡Eso está a punto de reventar!",
+    "¡Estás en peligro!"
+  ];
+  const IA_NERVOUS_TAUNTS = [
+    "¡Estoy al límite y me pongo nervioso!",
+    "¡Esto se me va de las manos!",
+    "¡Estoy apretado!",
+    "¡Me estoy agobiando!",
+    "¡Estoy en peligro, prepárate!"
+  ];
   const LOSING_TAUNTS = [
+    "¡Eres un tramposo maldito, lo sé!",
+    "¡Esto es una estafa, idiota!",
+    "¡Maldito seas, cómo me estás ganando!",
+    "¡Eres un tramposo con suerte, inútil!",
+    "¡Maldita sea tu suerte, idiota!",
     "¡Esto no me gusta nada! ¡¿Qué trampas usas?!",
     "¡Basta! ¡Estás haciendo trampa, lo sé!",
     "¡Grrr! ¡Que esto no queda así!",
@@ -2145,12 +2262,16 @@
     "¡Estoy perdiendo y FURIOSA! ¡¡Prepárate!!"
   ];
   const DISTRACT_TAUNTS = [
+    "¡Eres un novato, y yo un artista!",
+    "¡Mira mis líneas, maldito, y llora!",
+    "¡Eres un torpe, y yo una máquina!",
+    "¡Tu tablero es un vertedero, idiota!",
     "¡Mira mis líneas! ¿Tú vienes? ¡Ja!",
     "¿Te están temblando las manos o es el ritmo?",
     "¡Otra rajada! ¿Sigues ahí o ya te fuiste?",
     "¿Fue doble o triple? ¡Da igual, son MÍAS!",
     "¡Cuenta conmigo! ¡Dos! ¡Tú cero!",
-    "¿Estás copiando mi estilo? ¡Imposible, soy única!",
+    "¿Estás copiando mi estilo? ¡Imposible, soy único!",
     "¡Más líneas! ¿Tu tablero sigue siendo un desierto?",
     "¿Te puse nervioso? ¡Ese era el plan!",
     "¡Sigue así y te mando una postal desde el primer puesto!",
@@ -2208,19 +2329,22 @@
       const myToken = ++avaToken;
       const u = new SpeechSynthesisUtterance(text);
       // Latin American Spanish accent: prefer es-MX / es-US / es-419 voices, by region first and by name second
+      // LATINO voice, always: Mexico first, then the rest of Latin America
       const all = (window.speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().startsWith("es"));
-      const latino = all.filter(v => /^(es-mx|es-us|es-419|es-co|es-ar|es-cl|es-pe|es-ve)/i.test(v.lang));
-      const namedLatino = latino.filter(v => /latino|mexic|español \(estados unidos\)|juana|paulina|monica|sabina|google español/i.test(v.name));
-      if (namedLatino.length) u.voice = namedLatino[0];
+      const mexicana = all.filter(v => /^es-mx/i.test(v.lang));
+      const namedMex = mexicana.filter(v => /jorge|diego|héctor|carlos|juan|mexic/i.test(v.name));
+      const latino = all.filter(v => /^(es-us|es-419|es-co|es-ar|es-cl|es-pe|es-ve)/i.test(v.lang));
+      const namedLatino = latino.filter(v => /latino|español \(estados unidos\)|monica|sabina|google español/i.test(v.name));
+      if (namedMex.length) u.voice = namedMex[0];
+      else if (mexicana.length) u.voice = mexicana[0];
+      else if (namedLatino.length) u.voice = namedLatino[0];
       else if (latino.length) u.voice = latino[0];
       else if (all.length) u.voice = all[0];
-      u.lang = u.voice ? u.voice.lang : "es-MX";   // force the Latino locale
-      u.lang = (u.voice && u.voice.lang) || "es-MX";
-      // streamer energy: rapid, lively pitch, exclamatory delivery
+      u.lang = "es-MX";   // force the Mexican/Latino locale on every phrase
+      // GAMBERRO delivery: playful, teasing, quick and expressive
       const villain = (mood === "taunt" || mood === "mock" || mood === "win" || mood === "bomb");
-      u.pitch = mood === "nervous" ? 1.8 : mood === "defeat" ? 0.9 : mood === "angry" ? 0.3 : (villain ? 1.1 : 1.4);
-      // slower delivery so every word is understood
-      u.rate = mood === "nervous" ? 1.15 : mood === "defeat" ? 0.9 : mood === "angry" ? 1.05 : 1.05;
+      u.pitch = mood === "nervous" ? 1.9 : mood === "defeat" ? 0.8 : mood === "angry" ? 0.4 : (villain ? 1.5 : 1.6);
+      u.rate = mood === "nervous" ? 1.2 : mood === "defeat" ? 0.9 : mood === "angry" ? 1.1 : 1.15;
       u.volume = 1.0;
       // diagnostics: if the engine fails silently, retry once with the browser default voice
       u.onerror = (ev) => {
@@ -2301,7 +2425,7 @@
         const all = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith("es"));
         const latino = all.filter(v => /^(es-mx|es-us|es-419|es-co|es-ar|es-cl|es-pe|es-ve)/i.test(v.lang));
         const namedLatino = latino.filter(v => /latino|mexic|español \(estados unidos\)|juana|paulina|monica|sabina|google español/i.test(v.name));
-        const u = new SpeechSynthesisUtterance("¡Jajajaja! ¡Ja! ¡Jajajaja! ¡Demasiado fácil! ¡Ja!");
+        const u = new SpeechSynthesisUtterance("¡YUUUUJUUUU! ¡¡¡");
         if (namedLatino.length) u.voice = namedLatino[0];
         else if (latino.length) u.voice = latino[0];
         u.lang = (u.voice && u.voice.lang) || "es-MX";
@@ -2320,7 +2444,11 @@
   let avaTimer = null;
   let lastMock = 0;
   // shuffle-bag: each phrase comes out exactly once before the list reshuffles
+  const INSULT_WORDS = /maldito|idiota|inútil|pedazo|mierda|torpe|cobarde|tramposo|basurero|basura|vergüenza|desastre|despropósito|estafa|estafador/i;
   function pickPhrase(list){
+    const clean = list.filter(p => typeof p === "string" && !INSULT_WORDS.test(p));
+    if (clean.length) list = clean;
+    else list = CHISTES_SUCIOS;   // never insult: fall back to a cheeky joke
     if (list.length < 2) return list[0] || "";
     if (!Array.isArray(list.__bag) || list.__bag.length === 0){
       list.__bag = list.map((_, i) => i);
@@ -2376,6 +2504,11 @@
     }, 7000);
   }
   const MAD_IDLE_TAUNTS = [
+    "¡Eres un idiota quieto, muévete!",
+    "¡Qué inútil eres, ni jugar sabes!",
+    "¡Maldito sea, muévete de una vez!",
+    "¡Eres un pedazo de estatua, idiota!",
+    "¡Despierta, torpe, que esto es un juego!",
     "¡MUÉVETE DE UNA VEZ! ¡Me estás aburriendo!",
     "¡Oye! ¡Esto no es un museo! ¡JUEGA!",
     "¡Llevo siglos esperando! ¡Hasta crecí una barba virtual!",
@@ -2383,6 +2516,10 @@
     "¡Si no mueves ficha, gano por aburrimiento!"
   ];
   const AHEAD_TAUNTS = [
+    "¡Qué ventaja más sospechosa, maldito!",
+    "¡Eres un tramposo con suerte, inútil!",
+    "¡Maldita sea tu ventaja, idiota!",
+    "¡Eres un pedazo de afortunado, maldito!",
     "¿Feliz con tu ventaja? ¡Disfrútala, que vuela!",
     "¡Cuánta ventaja! ¿Y si me dejas ganar alguna, no?",
     "¡Vas ganando! ¿Aquí o en tu imaginación? ¡Ah, es real! ¡Guárdalo en memoria!",
@@ -2391,6 +2528,11 @@
     "¿Sigues ahí arriba? ¡Yo aún tengo un as bajo la pieza!"
   ];
   const FEAR_TAUNTS = [
+    "¡Eres un cobarde con teclado, maldito!",
+    "¡Qué miedo le tienes al tetris, inútil!",
+    "¡Muévete de una vez, pedazo de torpe!",
+    "¡Eres un desastre congelado, idiota!",
+    "¡Ni un ratón se queda tan quieto, maldito!",
     "¿Tienes miedo? ¡Muévete ya!",
     "¿Esperando un milagro? ¡No va a bajar!",
     "¿Dormida la ficha? ¡Despiértala!",
@@ -2424,6 +2566,9 @@
     clearTimeout(idleTimer);
     lastPlayerAction = performance.now();
     bombTauntDone = false;
+    aboutToLoseFired = false;
+    const av = document.getElementById("iaAvatar");
+    if (av) av.classList.remove("dancing");   // stop the victory dance
     idleStage = 0;
     lastAheadTaunt = 0;
     idleTimer = setTimeout(() => {
@@ -2668,8 +2813,21 @@
       if (gameMode === "cpu"){
         title = winner === P1 ? "¡VICTORIA!" : "GANA LA IA";
         sub = winner === P1 ? "Has derrotado a la máquina" : "La máquina te ha superado";
-        if (winner === P2) showTaunt(WIN_TAUNTS, "win");   // gloats with a hearty laugh
-        else showTaunt(PLAYER_WIN_TAUNTS, "defeat");       // sarcastic praise when you win
+        if (winner === P2){
+          // BRUTO's victory phrase, spoken exactly as requested
+          const bubble = document.getElementById("avaBubble");
+          const av = document.getElementById("iaAvatar");
+          if (bubble){ bubble.textContent = "¡SOY EL MEJOR Y LO SABES!"; bubble.style.display = "block"; }
+          if (av){ av.classList.add("excited"); av.classList.add("dancing"); }   // victory dance
+          avaSpeak("¡SOY EL MEJOR Y LO SABES!", "win");
+          // the joke starts right after the victory phrase (queued, never cut)
+          setTimeout(() => avaSpeak(pickPhrase(JOKES), "taunt"), 3500);
+        }
+        else {
+          showTaunt(PLAYER_WIN_TAUNTS, "defeat");       // sarcastic praise when you win (no joke)
+          // BRUTO keeps talking after his own game over: a chascarrillo
+          setTimeout(() => avaSpeak(pickPhrase(JOKES), "taunt"), 2500);
+        }
         // the AI learns from every match
         const oldSkill = aiSkill;
         aiSkill = winner === P2 ? Math.min(12, aiSkill + 1) : Math.max(0, aiSkill - 1);
@@ -2751,10 +2909,48 @@
         lastAheadTaunt = performance.now();
         showTaunt(AHEAD_TAUNTS, "defeat");
       }
-      // losing: furious reactions
+      // losing: stressed + furious reactions
       if (P1.score > P2.score + 3000 && performance.now() - lastAheadTaunt > 16000){
         lastAheadTaunt = performance.now();
-        showTaunt(LOSING_TAUNTS, "angry");
+        showTaunt(STRESSED_TAUNTS, "angry");
+      }
+      // winning: flexing + jokes
+      if (P2.score > P1.score + 3000 && performance.now() - lastAheadTaunt > 16000){
+        lastAheadTaunt = performance.now();
+        showTaunt(FLEX_TAUNTS, "taunt");
+      }
+      // player at the limit: mock them
+      let playerH = 0;
+      for (let x = 0; x < COLS; x++){
+        for (let y = 0; y < ROWS; y++){ if (P1.board[y][x]){ playerH = Math.max(playerH, ROWS - y); break; } }
+      }
+      if (playerH >= 14 && performance.now() - lastAheadTaunt > 16000){
+        lastAheadTaunt = performance.now();
+        showTaunt(PLAYER_DANGER_TAUNTS, "taunt");
+      }
+      // IA at the limit: nervous
+      let iaH = 0;
+      for (let x = 0; x < COLS; x++){
+        for (let y = 0; y < ROWS; y++){ if (P2.board[y][x]){ iaH = Math.max(iaH, ROWS - y); break; } }
+      }
+      if (iaH >= 14 && performance.now() - lastAheadTaunt > 16000){
+        lastAheadTaunt = performance.now();
+        showTaunt(IA_NERVOUS_TAUNTS, "nervous");
+      }
+      // about to lose: furious + screen shake + laugh (once per game)
+      if (!aboutToLoseFired){
+        let dangerH = 0;
+        for (let x = 0; x < COLS; x++){
+          for (let y = 0; y < ROWS; y++){ if (P2.board[y][x]){ dangerH = Math.max(dangerH, ROWS - y); break; } }
+        }
+        if (dangerH >= 16){
+          aboutToLoseFired = true;
+          lastTauntAt = 0;
+          showTaunt(LOSING_TAUNTS, "angry");
+          const game = document.getElementById("game");
+          if (game){ game.classList.add("shaking"); setTimeout(() => game.classList.remove("shaking"), 1100); }
+          setTimeout(() => avaLaugh(), 1400);
+        }
       }
     }
     const active = (gameMode === "solo" || gameMode === "survival") ? [P1] : players;
