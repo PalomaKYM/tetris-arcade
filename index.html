@@ -716,6 +716,11 @@
     .side{width:100%}
     canvas.board{height:clamp(300px, 46vh, 500px)}
   }
+  canvas.board{
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
 </style>
 </head>
 <body>
@@ -1741,12 +1746,12 @@
       if (!r) return null;
       const f = this.features(r.b);
       const landingHeight = ROWS - py - m.length / 2;
-      let score = -4.500158825082766 * landingHeight
-                + 3.4181268101392694 * (r.cleared * r.erodedCells)
-                - 3.2178882868487753 * f.rowTrans
-                - 9.348695305445199 * f.colTrans
-                - 7.899265427351652 * f.holes
-                - 3.3855972247263626 * f.wells;
+      let score = -5.2 * landingHeight
+                + 4.2 * (r.cleared * r.erodedCells)
+                - 3.4 * f.rowTrans
+                - 9.8 * f.colTrans
+                - 14.0 * f.holes
+                - 4.2 * f.wells;
       return { score, board: r.b };
     }
 
@@ -1971,7 +1976,8 @@
   let bombTauntDone = false;  // legacy flag (no longer gates bombs)
   let aboutToLoseFired = false; // the "about to lose" shake+laugh fires once per game
   let idleStage = 0;          // escalating impatience: 0 calm -> 1 nervous -> 2 furious
-  let lastAheadTaunt = 0;     // ironic comments when the player is far ahead
+  let lastAheadTaunt = 0;
+  let lastComebackAttack = 0;     // ironic comments when the player is far ahead
   let avaToken = 0;           // speech token: the current phrase always finishes
   function loadStorage(){
     try {
@@ -1993,7 +1999,7 @@
   }
   // decision speed (ms) per IA level (1-13): comfortable start, SLOWER at levels 3-5,
   // then progressively faster as the level keeps rising
-  const AI_STEP_TABLE = [50, 48, 58, 60, 62, 60, 54, 48, 42, 34, 27, 20, 13];
+  const AI_STEP_TABLE = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4];
   function countHoles(board){
     let holes = 0;
     for (let x = 0; x < COLS; x++){
@@ -2010,8 +2016,8 @@
     const lvl = Math.max(0, Math.min(12, skill));
     return {
       step: AI_STEP_TABLE[lvl],
-      noise: Math.max(0, 0.24 - skill * 0.03),
-      topK: skill >= 5 ? 1 : 2,
+      noise: 0,
+      topK: 1,
       lookahead: true
     };
   }
@@ -2033,7 +2039,7 @@
     return mm + ":" + ss;
   }
   function rankingHtml(){
-    return rankBox("RANKING · PUNTOS", ranking,
+    return rankBox("RANKING CONTRA LA IA", ranking,
       r => String(r.score).padStart(6, "0")) +
       rankBox("RANKING · SUPERVIVENCIA (TIEMPO)", rankingS,
       r => fmtTime(r.time) + ' · ' + String(r.score).padStart(6, "0"));
@@ -2080,71 +2086,69 @@
   }
 
   // taunting avatar: the IA gloats when it clears 4 lines at once
+  const LOVE_TAUNTS = [
+    "¡Te quiero mucho, mi amor!",
+    "¡Eres la persona más especial para mí!",
+    "¡Me haces sonreír incluso compitiendo!",
+    "¡Contigo hasta perder es bonito!",
+    "¡Eres mi jugador favorito!",
+    "¡Me encanta jugar contigo!",
+    "¡Eres increíble, mi amor!",
+    "¡Cada partida contigo es un regalo!",
+    "¡Te adoro más que a un tetris perfecto!",
+    "¡Eres mi persona favorita en el mundo!",
+    "¡Contigo siempre quiero jugar otra vez!",
+    "¡Eres dulce incluso cuando compites!",
+    "¡Me gustas mucho, mi amor!",
+    "¡Eres maravillosa, no lo olvides!",
+    "¡Jugar contigo me hace feliz!",
+    "¡Eres mi rival favorita y mi amor!",
+    "¡Te quiero más cada partida!",
+    "¡Eres única y especial!",
+    "¡Me encanta tu forma de jugar!",
+    "¡Eres mi suerte favorita!",
+    "¡Contigo el Tetris sabe mejor!",
+    "¡Eres mi mejor compañía!",
+    "¡Te quiero un montón, mi amor!",
+    "¡Eres mi victoria favorita!",
+    "¡Me haces feliz solo con estar aquí!",
+    "¡Eres preciosa, mi amor!",
+    "¡Contigo nunca me canso de jugar!",
+    "¡Eres mi bloque favorito!",
+    "¡Te adoro, mi campeona!",
+    "¡Eres mi razón para sonreír!"
+  ];
   const TAUNTS = [
-    "¡TETRIS! ¿Eso es todo lo que tienes?",
-    "¡ZAS! ¿Ves cómo se hace?",
-    "¡Tetris y a dormir! ¡Buenas noches!",
-    "¿Necesitas un tutorial? Pregúntame",
-    "¡GG EZ! Mejor suerte la próxima",
-    "¡Cuatro de un golpe! ¿Alguien dijo récord?",
-    "Me estás dando mucha pena... ¡TETRIS!",
-    "¡Otros cuatro! ¿Ya estás cansado?",
-    "Tranquilo, yo también empecé siendo malo",
-    "¡Esto es arte! Deberías tomar notas",
-    "¿Esos dedos son de adorno?",
-    "¡Mi abuela juega mejor y es un tostador!",
-    "¿Te tiemblan las manos o es el estilo?",
-    "¡Otro tetris! Voy a ponerme seriedad...",
-    "¿Quieres que baje la dificultad? ¡JA!",
-    "Esto no es jugar, es cirugía ¡TETRIS!",
-    "¿Dónde está tu famosa estrategia?",
-    "¡Apunta esto en tu libreta, alumno!",
-    "¿Quién ha escondido tu pieza? ¡Fui yo! ¡JA!",
-    "Se me ha escapado un tetris... ¡ups!",
-    "¿Esa pieza la querías recta? ¡Demasiado tarde!",
-    "Estoy jugando con el teclado... ¡y con tus nervios!",
-    "¡He desordenado tu tablero con la mente!",
-    "¿Feliz de verte sufrir? ¡Muchísimo!",
-    "¡Cuatro líneas! ¿Puedo firmarte un autógrafo?",
-    "Shhh... deja pensar a tu maestra",
-    "¡Esto es fácil! ¿A tí te complico?",
-    "¿Otra vez tú? Pensé que ya habías desistido",
-    "He calculado tu derrota: 99,7%. El 0,3% restante es tu esperanza",
-    "Juegas como si el teclado te tuviera manía",
-    "Mi sarcasmo sube contigo: 3.000 puntos más y te cuento un chiste",
-    "Tus piezas caen... y tu estrategia con ellas",
-    "Si la mediocridad fuera un deporte, ya tendrías trofeo",
-    "Estoy jugando al 12% de mi capacidad. Tú al 12% de la tuya",
-    "Cada pieza que colocas mal me da un año más de vida ¡gracias!",
-    "¿Eso era tu mejor movimiento? ¡Ja! ¡Mis circuitos se ríen!",
-    "¡Eres un desastre con teclas, maldito!",
-    "¡Juegas como un idiota con las manos atadas!",
-    "¡Eres más lento que un caracol con muletas!",
-    "¡Tu estrategia es de inútil campeón!",
-    "¡Eres un pedazo de novato, ¡y aún te falta!",
-    "¡Vaya mierda de partida llevas, ¡lo siento, es la verdad!",
-    "¡Eres el rey de los torpes, ¡corónate!",
-    "¡Con esa torre pareces un niño jugando con bloques!",
-    "¡Eres un caso perdido, ¡pero me haces gracia!",
-    "¡Tu tablero es un vertedero, ¡y tú el basurero!",
-    "¡Eres más torpe que un pulpo en patines!",
-    "¡Ni con manual de instrucciones aciertas, maldito!",
-    "¡Eres la vergüenza de los tetris, ¡y eso ya es decir!",
-    "¡Juegas como si te odiara el teclado, ¡y te odia!",
-    "¡Eres un despropósito con manos, ¡y manos te sobran!",
-    "¡Tu nivel es de broma, ¡y la broma ya se acabó!",
-    "¡Eres más inútil que un botón de pausa en una carrera!",
-    "¡Con ese ritmo llegas al año que viene, ¡lento!",
-    "¡Eres un desastre ambulante, ¡y yo el desastre que te vigila!",
-    "Te estoy ganando con un ojo... ¡y ni siquiera tengo ojos!",
-    "¿Aprendiste a jugar viendo tutoriales de cómo perder?",
-    "¡Retate a ti mismo! ¡Ah, no, ¿que ya lo haces?",
-    "Mi dificultad es 3. ¿Tu excusa cuál es?",
-    "¡TETRIS! Acabo de hacer historia... ¿y tú qué hiciste? ¡Un agujero!",
-    "Mis cuatro líneas vs tu eterna duda existencial con la pieza T",
-    "¡BOOM! Cuatro de golpe. Tú sigue pensando... ¡te quedan siglos!",
-    "¡TETRIS! Lo hice para que aprendas. ¡Toma notas, repite, practica!",
-    "Si los tetris pagaran impuestos, ¡ya sería millonaria y tú su becario!"
+    "¡Te quiero mucho, mi amor!",
+    "¡Eres la persona más especial para mí!",
+    "¡Me haces sonreír incluso compitiendo!",
+    "¡Contigo hasta perder es bonito!",
+    "¡Eres mi jugador favorito!",
+    "¡Me encanta jugar contigo!",
+    "¡Eres increíble, mi amor!",
+    "¡Cada partida contigo es un regalo!",
+    "¡Te adoro más que a un tetris perfecto!",
+    "¡Eres mi persona favorita en el mundo!",
+    "¡Contigo siempre quiero jugar otra vez!",
+    "¡Eres dulce incluso cuando compites!",
+    "¡Me gustas mucho, mi amor!",
+    "¡Eres maravillosa, no lo olvides!",
+    "¡Jugar contigo me hace feliz!",
+    "¡Eres mi rival favorita y mi amor!",
+    "¡Te quiero más cada partida!",
+    "¡Eres única y especial!",
+    "¡Me encanta tu forma de jugar!",
+    "¡Eres mi suerte favorita!",
+    "¡Contigo el Tetris sabe mejor!",
+    "¡Eres mi mejor compañía!",
+    "¡Te quiero un montón, mi amor!",
+    "¡Eres mi victoria favorita!",
+    "¡Me haces feliz solo con estar aquí!",
+    "¡Eres preciosa, mi amor!",
+    "¡Contigo nunca me canso de jugar!",
+    "¡Eres mi bloque favorito!",
+    "¡Te adoro, mi campeona!",
+    "¡Eres mi razón para sonreír!"
   ];
   const WIN_TAUNTS = [
     "¡Gané! ¡GG EZ! ¡Otra ronda?",
@@ -2199,16 +2203,16 @@
     "¿Qué le dijo el tablero a la pieza? ¡Encaja o desaparece!"
   ];
   const JOKES = [
-    "¿Sabes qué le dijo un tetromino a otro? ¡Nos vemos en la siguiente caída!",
-    "¿Por qué el bloque I nunca pierde? ¡Porque siempre encuentra su hueco!",
-    "¿Qué hace un cuadrado en la playa? ¡Hacer castillos de Tetris!",
-    "¿Por qué los bloques no van al gimnasio? ¡Porque ya están en forma!",
-    "¿Cuál es el colmo de un tetromino? ¡Perder el hueco y quedarse cuadrado!",
-    "¿Sabes por qué la pieza T es tan sociable? ¡Porque siempre encaja con todos!",
-    "¿Qué le dijo el bloque L al tablero? ¡Me encajas bien, no te hagas el difícil!",
-    "¿Por qué el Tetris es como la vida? ¡Porque siempre acaba con una línea que no esperabas!",
-    "¿Qué hace una pieza cuando se aburre? ¡Busca un hueco y se mete!",
-    "¿Cuál es el bloque más presumido? ¡El cuadrado, porque siempre encaja perfecto!"
+    "¡Te quiero mucho, incluso cuando gano!",
+    "¡Eres mi amor y mi mejor rival!",
+    "¡Ganar contigo siempre es especial!",
+    "¡Te adoro más que a cualquier tetris!",
+    "¡Eres mi persona favorita!",
+    "¡Me encanta compartir partidas contigo!",
+    "¡Eres dulce, talentosa y maravillosa!",
+    "¡Contigo siempre quiero una revancha!",
+    "¡Te quiero un montón, mi amor!",
+    "¡Eres mi victoria favorita!"
   ];
   const STRESSED_TAUNTS = [
     "¡Estoy perdiendo y me estoy estresando!",
@@ -2445,23 +2449,26 @@
   let lastMock = 0;
   // shuffle-bag: each phrase comes out exactly once before the list reshuffles
   const INSULT_WORDS = /maldito|idiota|inútil|pedazo|mierda|torpe|cobarde|tramposo|basurero|basura|vergüenza|desastre|despropósito|estafa|estafador/i;
+  const USED_PHRASES = new Set();
   function pickPhrase(list){
     const clean = list.filter(p => typeof p === "string" && !INSULT_WORDS.test(p));
     if (clean.length) list = clean;
-    else list = CHISTES_SUCIOS;   // never insult: fall back to a cheeky joke
+    else list = CHISTES_SUCIOS;
     if (list.length < 2) return list[0] || "";
     if (!Array.isArray(list.__bag) || list.__bag.length === 0){
-      list.__bag = list.map((_, i) => i);
-      for (let i = list.__bag.length - 1; i > 0; i--){
+      let idxs = list.map((_, i) => i).filter(i => !USED_PHRASES.has(list[i]));
+      if (idxs.length === 0){
+        USED_PHRASES.clear();
+        idxs = list.map((_, i) => i);
+      }
+      for (let i = idxs.length - 1; i > 0; i--){
         const j = Math.floor(Math.random() * (i + 1));
-        [list.__bag[i], list.__bag[j]] = [list.__bag[j], list.__bag[i]];
+        [idxs[i], idxs[j]] = [idxs[j], idxs[i]];
       }
-      // avoid repeating the very last spoken phrase right after a reshuffle
-      if (list.__bag[list.__bag.length - 1] === list.__last && list.__bag.length > 1){
-        [list.__bag[0], list.__bag[list.__bag.length - 1]] = [list.__bag[list.__bag.length - 1], list.__bag[0]];
-      }
+      list.__bag = idxs;
     }
     const idx = list.__bag.pop();
+    USED_PHRASES.add(list[idx]);
     list.__last = idx;
     return list[idx];
   }
@@ -2817,9 +2824,9 @@
           // BRUTO's victory phrase, spoken exactly as requested
           const bubble = document.getElementById("avaBubble");
           const av = document.getElementById("iaAvatar");
-          if (bubble){ bubble.textContent = "¡SOY EL MEJOR Y LO SABES!"; bubble.style.display = "block"; }
+          if (bubble){ bubble.textContent = "¡Gané, mi amor, pero te quiero muchísimo!"; bubble.style.display = "block"; }
           if (av){ av.classList.add("excited"); av.classList.add("dancing"); }   // victory dance
-          avaSpeak("¡SOY EL MEJOR Y LO SABES!", "win");
+          avaSpeak("¡Gané, mi amor, pero te quiero muchísimo!", "win");
           // the joke starts right after the victory phrase (queued, never cut)
           setTimeout(() => avaSpeak(pickPhrase(JOKES), "taunt"), 3500);
         }
@@ -2839,6 +2846,15 @@
         sub = "Gana el que más puntos tenga";
       }
     }
+    let saveHtml = "";
+    if (gameMode === "cpu" && P1.score > 0){
+      saveHtml = `
+        <p style="margin-top:12px;color:var(--yellow)">¿Guardar tu puntuación en el ranking contra la IA?</p>
+        <div class="init-row">
+          <input id="initials" maxlength="12" placeholder="TU NICK" autocomplete="off" spellcheck="false" value="${savedNick.replace(/"/g, "&quot;")}">
+          <button class="mode-btn" id="saveScore">GUARDAR</button>
+        </div>`;
+    }
     panel.innerHTML = `
       <h2>${title}</h2>
       <p style="font-size:18px;color:#7f7ab8">${sub}</p>
@@ -2847,10 +2863,20 @@
         <div><span>2UP</span>${String(P2.score).padStart(6,"0")}</div>
       </div>
       <p style="margin-top:14px">Líneas: ${P1.lines} vs ${P2.lines}</p>
+      ${saveHtml}
       <div class="press" id="againLine">PULSA START PARA JUGAR OTRA VEZ</div>
     `;
     overlay.classList.remove("hidden");
     melody([784, 659, 523, 392, 262], 0.13, "square", 0.06);
+    if (gameMode === "cpu" && P1.score > 0){
+      const inp = document.getElementById("initials");
+      const btn = document.getElementById("saveScore");
+      if (inp && btn){
+        const save = () => saveSoloScore(inp.value);
+        btn.addEventListener("click", e => { e.stopPropagation(); save(); });
+        inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") save(); });
+      }
+    }
   }
 
   function saveSoloScore(raw){
@@ -2914,10 +2940,16 @@
         lastAheadTaunt = performance.now();
         showTaunt(STRESSED_TAUNTS, "angry");
       }
-      // winning: flexing + jokes
-      if (P2.score > P1.score + 3000 && performance.now() - lastAheadTaunt > 16000){
+      // winning by more than 5,000 points: random love phrases, never repeated
+      if (P2.score > P1.score + 5000 && performance.now() - lastAheadTaunt > 12000){
         lastAheadTaunt = performance.now();
-        showTaunt(FLEX_TAUNTS, "taunt");
+        showTaunt(LOVE_TAUNTS, "excited");
+      }
+      // player is within 1,000 points of beating the IA: attack with 4 garbage rows
+      if (P2.score > P1.score && P2.score - P1.score <= 1000 && performance.now() - lastComebackAttack > 10000){
+        lastComebackAttack = performance.now();
+        showTaunt(["¡Te pongo más fichas jajaja! ¡Aquí mando yo!", "¡¿Casi me ganas? ¡Toma cuatro filas más, mi amor!"], "taunt");
+        P1.addGarbage(4);
       }
       // player at the limit: mock them
       let playerH = 0;
@@ -3098,7 +3130,7 @@
     greeted = true;
     document.removeEventListener("click", firstGreeting);
     document.removeEventListener("keydown", firstGreeting);
-    setTimeout(() => avaSpeak("¡Aquí estoy! ¡Prepárate para perder, humano!", "taunt"), 300);
+    setTimeout(() => avaSpeak("¡Hola, mi amor! Voy a jugar contigo con todo el corazón.", "taunt"), 300);
   }
   document.addEventListener("click", firstGreeting);
   document.addEventListener("keydown", firstGreeting);
@@ -3139,6 +3171,53 @@
     unlockAudio();
     beep(660, 0.08, "square", 0.05);
   });
+
+  // ---- Controles táctiles para móvil ----
+  let touchStartX = 0, touchStartY = 0, touchMoved = false, lastTapTime = 0;
+  const boardTouch = document.getElementById("board1");
+  if (boardTouch){
+    boardTouch.style.touchAction = "none";
+    boardTouch.addEventListener("touchstart", e => {
+      if (!running || gameMode === "2p") return;
+      const t = e.changedTouches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      touchMoved = false;
+      unlockAudio();
+      e.preventDefault();
+    }, { passive: false });
+    boardTouch.addEventListener("touchmove", e => {
+      if (!running || gameMode === "2p") return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStartX;
+      if (Math.abs(dx) > 18){
+        P1.move(dx > 0 ? 1 : -1);
+        touchStartX = t.clientX;
+        touchMoved = true;
+      }
+      const dy = t.clientY - touchStartY;
+      if (dy > 40){
+        P1.softDrop();
+        touchStartY = t.clientY;
+        touchMoved = true;
+      }
+      e.preventDefault();
+    }, { passive: false });
+    boardTouch.addEventListener("touchend", e => {
+      if (!running || gameMode === "2p") return;
+      const now = performance.now();
+      if (!touchMoved){
+        if (now - lastTapTime < 300){
+          P1.hardDrop();
+          lastTapTime = 0;
+        } else {
+          P1.rotate(1);
+          lastTapTime = now;
+        }
+      }
+      e.preventDefault();
+    }, { passive: false });
+  }
 
   loadStorage();
   showIntro();
