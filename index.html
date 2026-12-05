@@ -3312,8 +3312,8 @@ const TAUNTS = [
   // ---- Controles táctiles para móvil en todos los modos ----
   function attachTouchControls(boardEl, player){
     if (!boardEl || !player) return;
-    let startX = 0, startY = 0, moved = false, lastTap = 0;
-    let holdTimer = null, holding = false;
+    let startX = 0, startY = 0, lastX = 0, lastY = 0;
+    let moved = false, lastTap = 0, holdTimer = null, holding = false;
     boardEl.style.touchAction = "none";
     const stopHold = () => {
       if (holdTimer){ clearInterval(holdTimer); holdTimer = null; }
@@ -3322,40 +3322,51 @@ const TAUNTS = [
     boardEl.addEventListener("touchstart", e => {
       if (!running) return;
       const t = e.changedTouches[0];
-      startX = t.clientX;
-      startY = t.clientY;
+      startX = lastX = t.clientX;
+      startY = lastY = t.clientY;
       moved = false;
       holding = false;
       unlockAudio();
-      if (window.speechSynthesis) { try { window.speechSynthesis.resume(); } catch(err){} }
+      if (window.speechSynthesis){ try { window.speechSynthesis.resume(); } catch(err){} }
       holdTimer = setInterval(() => {
         if (running && player.alive && player.current){
           player.softDrop();
           holding = true;
         }
-      }, 90);
+      }, 120);
       e.preventDefault();
     }, { passive: false });
     boardEl.addEventListener("touchmove", e => {
       if (!running) return;
       const t = e.changedTouches[0];
-      const rect = boardEl.getBoundingClientRect();
-      const cell = rect.width / COLS;
-      const targetCol = Math.max(0, Math.min(COLS - 1, Math.floor((t.clientX - rect.left) / cell)));
-      if (player.current){
-        let guard = 0;
-        while (player.current.x < targetCol && guard++ < COLS){ if (!player.move(1)) break; }
-        guard = 0;
-        while (player.current.x > targetCol && guard++ < COLS){ if (!player.move(-1)) break; }
+      const dx = t.clientX - lastX;
+      const dy = t.clientY - lastY;
+      // Movimiento horizontal suave: cada 28 px mueve una columna
+      if (Math.abs(dx) >= 28){
+        const steps = Math.floor(Math.abs(dx) / 28);
+        const dir = dx > 0 ? 1 : -1;
+        for (let i = 0; i < steps; i++){
+          if (!player.move(dir)) break;
+        }
+        lastX = t.clientX;
+        moved = true;
       }
-      if (Math.abs(t.clientX - startX) > 8 || Math.abs(t.clientY - startY) > 8) moved = true;
+      // Bajada suave: cada 32 px baja una vez
+      if (dy >= 32){
+        const steps = Math.floor(dy / 32);
+        for (let i = 0; i < steps; i++){
+          if (player.alive && player.current) player.softDrop();
+        }
+        lastY = t.clientY;
+        moved = true;
+      }
       e.preventDefault();
     }, { passive: false });
     boardEl.addEventListener("touchend", e => {
       stopHold();
       if (!running) return;
       const now = performance.now();
-      // Dos toques seguidos: caída instantánea
+      // Un toque: girar. Dos toques seguidos: caída instantánea.
       if (!moved && !holding){
         if (now - lastTap < 300){
           player.hardDrop();
