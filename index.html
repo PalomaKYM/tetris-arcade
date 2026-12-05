@@ -808,6 +808,7 @@
       <button class="coin" id="menuBtn" style="background:linear-gradient(180deg,#ff3b5c,#a30f2b);color:#fff;border-bottom-color:#7a0a20">MENÚ</button>
       <button class="coin" id="soundBtn" style="background:linear-gradient(180deg,#8a5cff,#5b28d6);color:#fff;border-bottom-color:#3a1690">SONIDO: ON</button>
       <button class="coin" id="voiceBtn" style="background:linear-gradient(180deg,#00c853,#007a33);color:#fff;border-bottom-color:#00521f">PROBAR VOZ</button>
+      <button class="coin" id="cloudBtn" style="background:linear-gradient(180deg,#8a5cff,#5b28d6);color:#fff;border-bottom-color:#3a1690">CLOUD</button>
     </div>
   </footer>
 </div>
@@ -1984,6 +1985,68 @@
   let lastAheadTaunt = 0;
   let lastComebackAttack = 0;     // ironic comments when the player is far ahead
   let avaToken = 0;           // speech token: the current phrase always finishes
+  // ---- Ranking compartido automáticamente desde GitHub ----
+  let githubRepo = "";
+  let githubToken = "";
+  try {
+    githubRepo = localStorage.getItem("tvs_github_repo") || "";
+    githubToken = localStorage.getItem("tvs_github_token") || "";
+  } catch(err){}
+
+  function mergeRanking(local, cloud, key){
+    const all = [...(local || []), ...(cloud || [])];
+    all.sort((a, b) => (b[key] || 0) - (a[key] || 0));
+    const seen = new Set();
+    return all.filter(x => {
+      const id = (x.initials || "") + "|" + (x.score || 0) + "|" + (x.time || 0);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }).slice(0, RANK_MAX);
+  }
+
+  function loadCloudRanking(){
+    return fetch("ranking.json", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        if (Array.isArray(data.ranking)) ranking = mergeRanking(ranking, data.ranking, "score");
+        if (Array.isArray(data.rankingS)) rankingS = mergeRanking(rankingS, data.rankingS, "time");
+        persist();
+      })
+      .catch(() => {});
+  }
+
+  function autoSaveToGitHub(){
+    if (!githubRepo || !githubToken) return Promise.resolve();
+    return fetch("https://api.github.com/repos/" + githubRepo + "/contents/ranking.json", {
+      method: "PUT",
+      headers: {
+        "Authorization": "Bearer " + githubToken,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: "Actualizar ranking",
+        content: btoa(unescape(encodeURIComponent(JSON.stringify({ ranking, rankingS }, null, 2))))
+      })
+    }).catch(() => {});
+  }
+
+  function askGithubConfig(){
+    const repo = prompt("Repositorio de GitHub (usuario/repositorio):", githubRepo || "");
+    if (!repo) return;
+    const token = prompt("GitHub Token (solo se guarda en este navegador):", githubToken || "");
+    if (!token) return;
+    githubRepo = repo;
+    githubToken = token;
+    try {
+      localStorage.setItem("tvs_github_repo", repo);
+      localStorage.setItem("tvs_github_token", token);
+    } catch(err){}
+    autoSaveToGitHub();
+  }
+
   function loadStorage(){
     try {
       const r = JSON.parse(localStorage.getItem("tvs_ranking") || "[]");
@@ -2873,16 +2936,19 @@ const TAUNTS = [
           // BRUTO's victory phrase, spoken exactly as requested
           const bubble = document.getElementById("avaBubble");
           const av = document.getElementById("iaAvatar");
-          if (bubble){ bubble.textContent = "¡Gané, mi amor, pero te quiero muchísimo!"; bubble.style.display = "block"; }
+          if (bubble){ bubble.textContent = "¡SOY EL MEJOR Y LO SABES!"; bubble.style.display = "block"; }
           if (av){ av.classList.add("excited"); av.classList.add("dancing"); }   // victory dance
-          avaSpeak("¡Gané, mi amor, pero te quiero muchísimo!", "win");
+          avaSpeak("¡SOY EL MEJOR Y LO SABES!", "win");
           // the joke starts right after the victory phrase (queued, never cut)
           setTimeout(() => avaSpeak(pickPhrase(JOKES), "taunt"), 3500);
         }
         else {
-          showTaunt(PLAYER_WIN_TAUNTS, "defeat");       // sarcastic praise when you win (no joke)
-          // BRUTO keeps talking after his own game over: a chascarrillo
-          setTimeout(() => avaSpeak(pickPhrase(JOKES), "taunt"), 2500);
+          // Cuando gana el jugador, la IA no dice frases de amor
+          const bubble = document.getElementById("avaBubble");
+          const av = document.getElementById("iaAvatar");
+          if (bubble){ bubble.style.display = "none"; }
+          if (av){ av.classList.remove("excited"); av.classList.remove("dancing"); }
+          try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(err){}
         }
         // the AI learns from every match
         aiSkill = 12;
@@ -2941,6 +3007,7 @@ const TAUNTS = [
       ranking = ranking.slice(0, RANK_MAX);
     }
     persist();
+    autoSaveToGitHub();
     panel.innerHTML = `<h2>GAME OVER</h2>
       <p style="color:var(--green)">Puntuación guardada: ${initials} · ${String(P1.score).padStart(6,"0")}${isSurv ? " · " + fmtTime(survivalTime) : ""}</p>
       ${rankingHtml()}
@@ -3242,68 +3309,82 @@ const TAUNTS = [
     beep(660, 0.08, "square", 0.05);
   });
 
-  // ---- Controles táctiles fluidos para móvil ----
-  let touchStartX = 0, touchStartY = 0, touchMoved = false, lastTapTime = 0;
-  let touchHoldTimer = null, touchHolding = false;
-  const boardTouch = document.getElementById("board1");
-  if (boardTouch){
-    boardTouch.style.touchAction = "none";
+  // ---- Controles táctiles para móvil en todos los modos ----
+  function attachTouchControls(boardEl, player){
+    if (!boardEl || !player) return;
+    let startX = 0, startY = 0, moved = false, lastTap = 0;
+    let holdTimer = null, holding = false;
+    boardEl.style.touchAction = "none";
     const stopHold = () => {
-      if (touchHoldTimer){ clearInterval(touchHoldTimer); touchHoldTimer = null; }
-      touchHolding = false;
+      if (holdTimer){ clearInterval(holdTimer); holdTimer = null; }
+      holding = false;
     };
-    boardTouch.addEventListener("touchstart", e => {
-      if (!running || gameMode === "2p") return;
+    boardEl.addEventListener("touchstart", e => {
+      if (!running) return;
       const t = e.changedTouches[0];
-      touchStartX = t.clientX;
-      touchStartY = t.clientY;
-      touchMoved = false;
-      touchHolding = false;
+      startX = t.clientX;
+      startY = t.clientY;
+      moved = false;
+      holding = false;
       unlockAudio();
-      touchHoldTimer = setInterval(() => {
-        if (running && gameMode !== "2p" && P1.alive && P1.current){
-          P1.softDrop();
-          touchHolding = true;
+      if (window.speechSynthesis) { try { window.speechSynthesis.resume(); } catch(err){} }
+      holdTimer = setInterval(() => {
+        if (running && player.alive && player.current){
+          player.softDrop();
+          holding = true;
         }
       }, 90);
       e.preventDefault();
     }, { passive: false });
-    boardTouch.addEventListener("touchmove", e => {
-      if (!running || gameMode === "2p") return;
+    boardEl.addEventListener("touchmove", e => {
+      if (!running) return;
       const t = e.changedTouches[0];
-      const rect = boardTouch.getBoundingClientRect();
+      const rect = boardEl.getBoundingClientRect();
       const cell = rect.width / COLS;
       const targetCol = Math.max(0, Math.min(COLS - 1, Math.floor((t.clientX - rect.left) / cell)));
-      if (P1.current){
+      if (player.current){
         let guard = 0;
-        while (P1.current.x < targetCol && guard++ < COLS){ if (!P1.move(1)) break; }
+        while (player.current.x < targetCol && guard++ < COLS){ if (!player.move(1)) break; }
         guard = 0;
-        while (P1.current.x > targetCol && guard++ < COLS){ if (!P1.move(-1)) break; }
+        while (player.current.x > targetCol && guard++ < COLS){ if (!player.move(-1)) break; }
       }
-      if (Math.abs(t.clientX - touchStartX) > 8 || Math.abs(t.clientY - touchStartY) > 8) touchMoved = true;
+      if (Math.abs(t.clientX - startX) > 8 || Math.abs(t.clientY - startY) > 8) moved = true;
       e.preventDefault();
     }, { passive: false });
-    boardTouch.addEventListener("touchend", e => {
+    boardEl.addEventListener("touchend", e => {
       stopHold();
-      if (!running || gameMode === "2p") return;
+      if (!running) return;
       const now = performance.now();
-      if (!touchMoved && !touchHolding){
-        if (now - lastTapTime < 300){
-          P1.hardDrop();
-          lastTapTime = 0;
+      // Dos toques seguidos: caída instantánea
+      if (!moved && !holding){
+        if (now - lastTap < 300){
+          player.hardDrop();
+          lastTap = 0;
         } else {
-          P1.rotate(1);
-          vibrate(35);
-          lastTapTime = now;
+          player.rotate(1);
+          if (navigator.vibrate) navigator.vibrate(35);
+          lastTap = now;
         }
       }
       e.preventDefault();
     }, { passive: false });
-    boardTouch.addEventListener("touchcancel", stopHold);
+    boardEl.addEventListener("touchcancel", stopHold);
   }
+  attachTouchControls(document.getElementById("board1"), P1);
+  attachTouchControls(document.getElementById("board2"), P2);
+
+  // Ayuda extra para que la voz de la IA funcione en móvil
+  document.addEventListener("touchstart", () => {
+    unlockAudio();
+    if (window.speechSynthesis){
+      try { window.speechSynthesis.resume(); } catch(err){}
+    }
+  }, { passive: true });
+
+  document.getElementById("cloudBtn").addEventListener("click", e => { e.stopPropagation(); askGithubConfig(); });
 
   loadStorage();
-  showIntro();
+  loadCloudRanking().then(showIntro);
 })();
 </script>
 </body>
