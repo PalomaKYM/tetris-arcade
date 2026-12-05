@@ -2456,7 +2456,7 @@ const TAUNTS = [
       else if (namedLatino.length) u.voice = namedLatino[0];
       else if (latino.length) u.voice = latino[0];
       else if (all.length) u.voice = all[0];
-      u.lang = "es-MX";   // force the Mexican/Latino locale on every phrase
+      u.lang = (u.voice && u.voice.lang) ? u.voice.lang : "es-ES";   // usa la voz española disponible del móvil
       // GAMBERRO delivery: playful, teasing, quick and expressive
       const villain = (mood === "taunt" || mood === "mock" || mood === "win" || mood === "bomb");
       u.pitch = mood === "nervous" ? 1.9 : mood === "defeat" ? 0.8 : mood === "angry" ? 0.4 : (villain ? 1.5 : 1.6);
@@ -2943,12 +2943,13 @@ const TAUNTS = [
           setTimeout(() => avaSpeak(pickPhrase(JOKES), "taunt"), 3500);
         }
         else {
-          // Cuando gana el jugador, la IA no dice frases de amor
+          // Cuando gana el jugador, la IA dice una frase
           const bubble = document.getElementById("avaBubble");
           const av = document.getElementById("iaAvatar");
-          if (bubble){ bubble.style.display = "none"; }
-          if (av){ av.classList.remove("excited"); av.classList.remove("dancing"); }
-          try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(err){}
+          const frase = "¡Qué bien, has ganado! Te esperaré con la actualización de la revancha.";
+          if (bubble){ bubble.textContent = frase; bubble.style.display = "block"; }
+          if (av){ av.classList.add("excited"); }
+          avaSpeak(frase, "defeat");
         }
         // the AI learns from every match
         aiSkill = 12;
